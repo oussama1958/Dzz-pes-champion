@@ -72,12 +72,12 @@
         th { color: var(--text-muted); border-bottom: 1px solid var(--border); padding: 8px 2px; font-size: 0.7rem; }
         td { padding: 10px 2px; border-bottom: 1px solid rgba(255,255,255,0.03); text-align: center; }
         .team-logo-small { width: 20px; height: 20px; vertical-align: middle; margin-left: 4px; background: #fff; border-radius: 3px; object-fit: contain; }
-        .team-name-cell { text-align: right; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .team-name-cell { text-align: right; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
         /* --- Knockout Stages Mobile --- */
         .stage-title { background: var(--primary); color: white; padding: 5px 15px; border-radius: 8px; display: inline-block; margin: 20px 0 12px; font-weight: bold; font-size: 0.9rem; }
         .match-card { background: var(--card-bg); border-radius: 12px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-        .team-box { display: flex; align-items: center; gap: 6px; width: 42%; font-size: 0.85rem; }
+        .team-box { display: flex; align-items: center; gap: 6px; width: 42%; font-size: 0.85rem; font-weight: bold; }
         .team-box span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .score-box { background: var(--bg); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--primary); color: var(--accent); font-weight: 800; font-size: 0.95rem; min-width: 55px; text-align: center; }
 
@@ -95,17 +95,11 @@
 <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
 <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
 
-
-
 <nav class="sidebar" id="sidebar">
-    
-    </div>
-    <!-- خيارات القائمة الجانبية (الدوري والكأس فقط) -->
     <div class="nav-links">
         <a class='nav-item' href='index.html'><i class="fas fa-trophy"></i> الدوري</a>
         <a class='nav-item' href='cup.html'><i class="fas fa-award"></i> الكأس</a>
-                        <a class='nav-item' href='SEARCH.HTML'><i class="fas fa-star"></i> تصفح الفرق الاخرى</a>
-
+        <a class='nav-item' href='SEARCH.HTML'><i class="fas fa-star"></i> تصفح الفرق الاخرى</a>
     </div>
 </nav>
 
@@ -131,7 +125,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
 <script>
-    // إعدادات Firebase الخاصة بك
     const firebaseConfig = {
       apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
       authDomain: "dzzpes-7c114.firebaseapp.com",
@@ -159,15 +152,20 @@
     async function checkAuth() {
         const loggedPlayer = localStorage.getItem("activePlayer");
         if (loggedPlayer) {
-            document.getElementById("authAction").style.display = "none";
+            const authAction = document.getElementById("authAction");
+            if (authAction) authAction.style.display = "none";
+            
             const userInfoDiv = document.getElementById("userInfo");
-            userInfoDiv.style.display = "flex";
+            if (userInfoDiv) userInfoDiv.style.display = "flex";
             
             const snap = await db.collection("teams").where("playerTeamName", "==", loggedPlayer).get();
             if (!snap.empty) {
                 const data = snap.docs[0].data();
-                document.getElementById("navUserName").innerText = data.playerTeamName;
-                document.getElementById("navUserImg").src = data.clubLogo || 'https://via.placeholder.com/80';
+                const navUserName = document.getElementById("navUserName");
+                const navUserImg = document.getElementById("navUserImg");
+                
+                if (navUserName) navUserName.innerText = data.playerTeamName || data.playerteamname || data.teamName || loggedPlayer;
+                if (navUserImg) navUserImg.src = data.clubLogo || 'https://via.placeholder.com/80';
             }
         }
     }
@@ -177,7 +175,7 @@
         window.location.reload();
     }
 
-    // تحميل المجموعات (4 مجموعات فقط A, B, C, D لدعم 16 فريق)
+    // تحميل المجموعات (4 مجموعات A, B, C, D)
     function loadGroups() {
         db.collection("ucl_groups").onSnapshot(snap => {
             const container = document.getElementById("groupsContainer");
@@ -187,7 +185,6 @@
             snap.forEach(doc => {
                 const t = doc.data();
                 const g = (t.group || "A").toUpperCase();
-                // قبول المجموعات الاربعة الأولى فقط A, B, C, D
                 if (['A', 'B', 'C', 'D'].includes(g)) {
                     if (!groupsMap[g]) groupsMap[g] = [];
                     groupsMap[g].push(t);
@@ -198,16 +195,23 @@
             allowedGroups.forEach(gName => {
                 if (groupsMap[gName]) {
                     const teams = groupsMap[gName].sort((a,b) => (b.points - a.points) || (b.gd - a.gd));
-                    let rows = teams.map((t, i) => `
-                        <tr>
-                            <td>${i+1}</td>
-                            <td class="team-name-cell"><img src="${t.logo}" class="team-logo-small" onerror="this.src='https://via.placeholder.com/20'"> ${t.name}</td>
-                            <td>${t.played || 0}</td>
-                            <td>${(t.goalsFor || 0)}:${(t.goalsAgainst || 0)}</td>
-                            <td>${(t.gd > 0 ? '+'+t.gd : (t.gd || 0))}</td>
-                            <td style="color:var(--primary); font-weight:bold;">${t.points || 0}</td>
-                        </tr>
-                    `).join('');
+                    let rows = teams.map((t, i) => {
+                        // جلب اسم playerTeamName بمرونة
+                        const teamDisplayName = t.playerTeamName || t.playerteamname || t.teamName || t.name || 'فريق غير محدد';
+                        return `
+                            <tr>
+                                <td>${i+1}</td>
+                                <td class="team-name-cell">
+                                    <img src="${t.logo || 'https://via.placeholder.com/20'}" class="team-logo-small" onerror="this.src='https://via.placeholder.com/20'"> 
+                                    ${teamDisplayName}
+                                </td>
+                                <td>${t.played || 0}</td>
+                                <td>${(t.goalsFor || 0)}:${(t.goalsAgainst || 0)}</td>
+                                <td>${(t.gd > 0 ? '+'+t.gd : (t.gd || 0))}</td>
+                                <td style="color:var(--primary); font-weight:bold;">${t.points || 0}</td>
+                            </tr>
+                        `;
+                    }).join('');
 
                     container.innerHTML += `
                         <div class="group-card">
@@ -227,7 +231,7 @@
         });
     }
 
-    // تحميل الأدوار الإقصائية (تبدأ من دور الـ 16)
+    // تحميل الأدوار الإقصائية
     function loadKnockout() {
         db.collection("ucl_knockout").orderBy("time", "desc").onSnapshot(snap => {
             const container = document.getElementById("knockoutContainer");
@@ -237,7 +241,7 @@
 
             snap.forEach(doc => {
                 const m = doc.data();
-                if (m.stage !== "32") { // إستبعاد دور الـ 32
+                if (m.stage !== "32") {
                     if (!grouped[m.stage]) grouped[m.stage] = [];
                     grouped[m.stage].push(m);
                 }
@@ -247,12 +251,19 @@
                 if (grouped[st]) {
                     container.innerHTML += `<div class="stage-title">${stageLabels[st]}</div>`;
                     grouped[st].forEach(m => {
+                        const team1Name = m.t1PlayerTeamName || m.t1Name || 'فريق 1';
+                        const team2Name = m.t2PlayerTeamName || m.t2Name || 'فريق 2';
+
                         container.innerHTML += `
                             <div class="match-card">
-                                <div class="team-box"><img src="${m.t1Logo}" style="width:20px;" onerror="this.src='https://via.placeholder.com/20'"> <span>${m.t1Name}</span></div>
-                                <div class="score-box">${m.score1} - ${m.score2}</div>
+                                <div class="team-box">
+                                    <img src="${m.t1Logo || 'https://via.placeholder.com/20'}" style="width:20px; height:20px; object-fit:contain;" onerror="this.src='https://via.placeholder.com/20'"> 
+                                    <span>${team1Name}</span>
+                                </div>
+                                <div class="score-box">${m.score1 ?? 0} - ${m.score2 ?? 0}</div>
                                 <div class="team-box" style="justify-content:flex-end; flex-direction:row-reverse;">
-                                    <img src="${m.t2Logo}" style="width:20px;" onerror="this.src='https://via.placeholder.com/20'"> <span>${m.t2Name}</span>
+                                    <img src="${m.t2Logo || 'https://via.placeholder.com/20'}" style="width:20px; height:20px; object-fit:contain;" onerror="this.src='https://via.placeholder.com/20'"> 
+                                    <span>${team2Name}</span>
                                 </div>
                             </div>
                         `;

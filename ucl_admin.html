@@ -41,12 +41,13 @@
             display: flex; justify-content: space-between; align-items: center; border-right: 4px solid var(--primary);
             gap: 10px;
         }
-        .team-display { display: flex; align-items: center; gap: 10px; font-weight: bold; width: 35%; }
+        .team-display { display: flex; align-items: center; gap: 10px; font-weight: bold; width: 30%; }
         .logo-sm { width: 30px; height: 30px; object-fit: contain; background: white; border-radius: 50%; padding: 2px; }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
         .score-input-group { display: flex; align-items: center; gap: 5px; justify-content: center; }
         .score-input-group input { width: 50px; text-align: center; padding: 8px; margin-top: 0; }
+        .actions-group { display: flex; gap: 5px; }
     </style>
 </head>
 <body>
@@ -105,11 +106,11 @@
     <div id="tab-knockout" class="tab-content">
         <div class="card">
             <h2>🏆 إنشاء مواجهة إقصائية</h2>
-            <select id="knockStage">
-                <option value="16">دور الـ 16</option>
-                <option value="8">ربع النهائي</option>
+            <select id="knockStage" onchange="loadKnockoutSelects()">
+                <option value="16">ثمن النهائي (دور الـ 16)</option>
+                <option value="8">ربع النهائي (دور الـ 8)</option>
                 <option value="4">نصف النهائي</option>
-                <option value="2">النهائي</option>
+                <option value="final">النهائي</option>
             </select>
             <div class="grid-inputs" style="margin-top:10px;">
                 <select id="knockT1"></select>
@@ -129,7 +130,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
 <script>
-    // إعدادات Firebase الخاصة بك
     const firebaseConfig = {
       apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
       authDomain: "dzzpes-7c114.firebaseapp.com",
@@ -235,28 +235,100 @@
         });
     }
 
-    // --- الإقصائيات ---
-    function loadKnockoutSelects() {
-        db.collection("teams").onSnapshot(snap => {
-            const kt1 = document.getElementById("knockT1"), kt2 = document.getElementById("knockT2");
-            kt1.innerHTML = ""; kt2.innerHTML = "";
-            snap.forEach(doc => {
-                const opt = `<option value="${doc.id}">${doc.data().playerTeamName}</option>`;
-                kt1.innerHTML += opt; kt2.innerHTML += opt;
+    // --- الإقصائيات الذكية ---
+    async function loadKnockoutSelects() {
+        const stage = document.getElementById("knockStage").value;
+        const kt1 = document.getElementById("knockT1"), kt2 = document.getElementById("knockT2");
+        kt1.innerHTML = ""; kt2.innerHTML = "";
+
+        const allKnockSnap = await db.collection("ucl_knockout").get();
+        
+        if (stage === "16") {
+            // دور ثمن النهائي: استبعاد أي فريق تم إضافته سابقاً في دور الـ 16
+            const usedTeamIds = new Set();
+            allKnockSnap.forEach(doc => {
+                const data = doc.data();
+                if (data.stage === "16") {
+                    if (data.t1Id) usedTeamIds.add(data.t1Id);
+                    if (data.t2Id) usedTeamIds.add(data.t2Id);
+                }
             });
-        });
+
+            const teamsSnap = await db.collection("teams").get();
+            teamsSnap.forEach(doc => {
+                if (!usedTeamIds.has(doc.id)) {
+                    const opt = `<option value="${doc.id}">${doc.data().playerTeamName}</option>`;
+                    kt1.innerHTML += opt; kt2.innerHTML += opt;
+                }
+            });
+        } else {
+            // المراحل الأخرى: جلب الفائزين فقط من المرحلة السابقة التي تم تخصيص نتائجها
+            const prevStageMap = { "8": "16", "4": "8", "final": "4" };
+            const prevStage = prevStageMap[stage];
+
+            // معرفة الفرق التي لعبت بالفعل في هذه المرحلة لمنع تكرارها
+            const usedInCurrentStage = new Set();
+            allKnockSnap.forEach(doc => {
+                const data = doc.data();
+                if (data.stage === stage) {
+                    if (data.t1Id) usedInCurrentStage.add(data.t1Id);
+                    if (data.t2Id) usedInCurrentStage.add(data.t2Id);
+                }
+            });
+
+            allKnockSnap.forEach(doc => {
+                const data = doc.data();
+                if (data.stage === prevStage) {
+                    const s1 = parseInt(data.score1) || 0;
+                    const s2 = parseInt(data.score2) || 0;
+                    
+                    let winnerId = null, winnerName = "";
+                    if (s1 > s2) {
+                        winnerId = data.t1Id; winnerName = data.t1Name;
+                    } else if (s2 > s1) {
+                        winnerId = data.t2Id; winnerName = data.t2Name;
+                    }
+
+                    if (winnerId && !usedInCurrentStage.has(winnerId)) {
+                        const opt = `<option value="${winnerId}">${winnerName}</option>`;
+                        kt1.innerHTML += opt; kt2.innerHTML += opt;
+                    }
+                }
+            });
+        }
+
+        if (kt1.innerHTML === "") {
+            kt1.innerHTML = `<option value="">لا توجد فرق متاحة لهذه المرحلة</option>`;
+            kt2.innerHTML = `<option value="">لا توجد فرق متاحة لهذه المرحلة</option>`;
+        }
     }
 
     async function createKnockoutMatch() {
-        const id1 = document.getElementById("knockT1").value, id2 = document.getElementById("knockT2").value;
+        const id1 = document.getElementById("knockT1").value;
+        const id2 = document.getElementById("knockT2").value;
         const stage = document.getElementById("knockStage").value;
+        
         if(!id1 || !id2) return Swal.fire('خطأ', 'يرجى اختيار الفريقين', 'error');
         if(id1 === id2) return Swal.fire('خطأ', 'اختر فريقين مختلفين للمواجهة', 'error');
         
         const t1 = (await db.collection("teams").doc(id1).get()).data();
         const t2 = (await db.collection("teams").doc(id2).get()).data();
-        await db.collection("ucl_knockout").add({ t1Name: t1.playerTeamName, t1Logo: t1.clubLogo || '', t2Name: t2.playerTeamName, t2Logo: t2.clubLogo || '', stage, score1: 0, score2: 0, time: Date.now() });
+        
+        await db.collection("ucl_knockout").add({ 
+            t1Id: id1,
+            t1Name: t1.playerTeamName, 
+            t1Logo: t1.clubLogo || '', 
+            t2Id: id2,
+            t2Name: t2.playerTeamName, 
+            t2Logo: t2.clubLogo || '', 
+            stage, 
+            score1: 0, 
+            score2: 0, 
+            time: Date.now() 
+        });
+        
         Swal.fire('تم', 'تم إنشاء المواجهة الإقصائية', 'success');
+        loadKnockoutSelects();
     }
 
     function loadKnockoutAdminList() {
@@ -278,7 +350,10 @@
                             <input type="number" id="ks2_${doc.id}" value="${m.score2}">
                         </div>
                         <div class="team-display" style="justify-content:flex-end">${m.t2Name} <img src="${m.t2Logo}" class="logo-sm" onerror="this.src='https://via.placeholder.com/30'"></div>
-                        <button onclick="updateKnockScore('${doc.id}')" style="background:#10b981; border:none; color:white; padding:8px 12px; border-radius:5px; cursor:pointer">حفظ</button>
+                        <div class="actions-group">
+                            <button onclick="updateKnockScore('${doc.id}')" style="background:#10b981; border:none; color:white; padding:8px 12px; border-radius:5px; cursor:pointer">حفظ</button>
+                            <button onclick="deleteKnockMatch('${doc.id}')" style="background:#ef4444; border:none; color:white; padding:8px 12px; border-radius:5px; cursor:pointer">حذف</button>
+                        </div>
                     </div>`;
             });
         });
@@ -289,6 +364,26 @@
         const s2 = parseInt(document.getElementById(`ks2_${id}`).value) || 0;
         await db.collection("ucl_knockout").doc(id).update({ score1: s1, score2: s2 });
         Swal.fire('تم', 'تم تحديث نتيجة المباراة بنجاح', 'success');
+        loadKnockoutSelects();
+    }
+
+    async function deleteKnockMatch(id) {
+        const confirm = await Swal.fire({
+            title: 'هل أنت تأكد؟',
+            text: "سوف يتم حذف هذه المباراة الإقصائية نهائياً!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#334155',
+            confirmButtonText: 'نعم، احذف',
+            cancelButtonText: 'إلغاء'
+        });
+
+        if (confirm.isConfirmed) {
+            await db.collection("ucl_knockout").doc(id).delete();
+            Swal.fire('تم الحذف', 'تم حذف المباراة بنجاح', 'success');
+            loadKnockoutSelects();
+        }
     }
 
     // تشغيل القوائم عند التحميل الأول
