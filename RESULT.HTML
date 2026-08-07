@@ -9,43 +9,68 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         :root {
-            --primary: #38bdf8; --accent: #0ea5e9; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155;
+            --primary: #ef4444; 
+            --accent: #dc2626; 
+            --bg: #0f172a; 
+            --card: #1e293b; 
+            --text: #f8fafc; 
+            --border: #334155;
         }
         body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 50px; }
-        header { text-align: center; padding: 20px; background: var(--card); border-bottom: 2px solid var(--accent); position: sticky; top: 0; z-index: 1000; }
-        .container { max-width: 900px; margin: 30px auto; padding: 0 15px; }
-        .card { background: var(--card); padding: 25px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 30px; }
-        h2 { color: var(--primary); margin: 0 0 20px 0; text-align: center; }
-        
-        /* تصميم الفلتر ورابط التحميل */
-        .filter-box {
-            background: #0f172a; padding: 15px; border-radius: 10px; border: 1px solid var(--accent);
-            margin-bottom: 25px; display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap;
-        }
+        header { text-align: center; padding: 15px 10px; background: var(--card); border-bottom: 3px solid var(--accent); position: sticky; top: 0; z-index: 1000; }
+        header h1 { margin: 0; font-size: 1.4rem; }
 
-        .round-container { margin-top: 25px; border-right: 4px solid var(--accent); padding-right: 15px; }
-        .round-title { background: var(--accent); color: white; padding: 6px 16px; border-radius: 6px; display: inline-block; margin-bottom: 15px; font-weight: bold; font-size: 1.1rem; }
+        .container { max-width: 900px; margin: 20px auto; padding: 0 10px; box-sizing: border-box; }
+        .card { background: var(--card); padding: 20px 15px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 25px; }
+        h2 { color: var(--primary); margin: 0 0 15px 0; text-align: center; font-size: 1.2rem; }
         
-        /* كرت المباراة للقراءة فقط */
+        /* تصميم الفلتر ورابط التحميل المتجاوب */
+        .filter-box {
+            background: #0f172a; padding: 12px; border-radius: 10px; border: 1px solid var(--accent);
+            margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        }
+        .filter-group { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 100%; }
+        .filter-group span { font-size: 0.9rem; white-space: nowrap; }
+
+        .round-container { margin-top: 20px; border-right: 4px solid var(--accent); padding-right: 10px; }
+        .round-title { background: var(--accent); color: white; padding: 5px 14px; border-radius: 6px; display: inline-block; margin-bottom: 12px; font-weight: bold; font-size: 1rem; }
+        
+        /* كرت المباراة */
         .match-item { 
-            background: #0f172a; padding: 15px 20px; border-radius: 12px; border: 1px solid var(--border); 
-            display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; transition: 0.3s;
+            background: #0f172a; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); 
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; transition: 0.3s;
+            gap: 5px;
         }
         .match-item:hover { border-color: var(--primary); }
-        .team-name { flex: 1; font-weight: bold; font-size: 1rem; }
-        .team-left { text-align: left; }
-        .team-right { text-align: right; }
         
-        /* عرض النتيجة فقط بدون حقول إدخال */
+        .team-box { display: flex; align-items: center; gap: 8px; flex: 1; width: 38%; }
+        .team-left { justify-content: flex-start; text-align: right; }
+        .team-right { justify-content: flex-end; text-align: left; }
+        
+        .team-name { font-weight: bold; font-size: 0.85rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+        .logo-sm { width: 28px; height: 28px; object-fit: contain; background: #fff; border-radius: 50%; padding: 2px; flex-shrink: 0; }
+        
+        /* عرض النتيجة */
         .score-display { 
-            background: #1e293b; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--accent);
-            font-weight: bold; font-size: 1.1rem; color: var(--primary); min-width: 60px; text-align: center;
+            background: #1e293b; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent);
+            font-weight: bold; font-size: 0.95rem; color: var(--primary); min-width: 50px; text-align: center; flex-shrink: 0;
         }
-        .pending-score { color: #94a3b8; border-color: var(--border); font-size: 0.9rem; }
+        .pending-score { color: #94a3b8; border-color: var(--border); font-size: 0.75rem; padding: 6px 8px; }
 
-        .btn-download { background: #10b981; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.3s; }
-        .btn-download:hover { background: #059669; }
-        select { padding: 10px 15px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; font-size: 0.95rem; }
+        .btn-download { background: var(--primary); color: white; border: none; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.85rem; transition: 0.3s; width: 100%; text-align: center; }
+        .btn-download:hover { background: var(--accent); }
+        select { padding: 8px 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; font-size: 0.85rem; width: 100%; }
+
+        /* تحسينات للهواتف الذكية */
+        @media (max-width: 600px) {
+            .container { padding: 0 8px; }
+            .card { padding: 15px 10px; }
+            .filter-box { flex-direction: column; gap: 10px; }
+            .team-name { font-size: 0.8rem; }
+            .logo-sm { width: 24px; height: 24px; }
+            .score-display { font-size: 0.85rem; min-width: 42px; padding: 5px 8px; }
+            .round-container { padding-right: 6px; }
+        }
     </style>
 </head>
 <body>
@@ -59,8 +84,8 @@
         <h2>🗓️ مواعيد ونتائج الجولات</h2>
         
         <div class="filter-box">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span>🔍 اختر الفريق:</span>
+            <div class="filter-group">
+                <span>🔍 الفريق:</span>
                 <select id="teamFocusFilter" onchange="filterMatchesByTeam()">
                     <option value="all">كل الفرق</option>
                 </select>
@@ -77,7 +102,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
 <script>
-    // نفس تهيئة Firebase الخاصة بك
     const firebaseConfig = {
       apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
       authDomain: "dzzpes-7c114.firebaseapp.com",
@@ -96,7 +120,7 @@
     // خوارزمية إنشاء المواجهات
     function createSchedule(teams) {
         let t = [...teams];
-        if (t.length % 2 !== 0) t.push({ id: 'bye', name: 'استراحة' });
+        if (t.length % 2 !== 0) t.push({ id: 'bye', name: 'استراحة', logo: '' });
 
         let rounds = [];
         let n = t.length;
@@ -150,11 +174,16 @@
         grid.innerHTML = "";
         focusFilter.innerHTML = '<option value="all">كل الفرق</option>';
 
-        // 1. جلب قائمة الفرق المشاركة
+        // 1. جلب قائمة الفرق المشاركة بشعاراتها
         const teamsSnap = await db.collection(currentLeague).get();
         let teams = [];
         teamsSnap.forEach(doc => {
-            const tData = {id: doc.id, name: doc.data().playerTeamName || doc.data().name};
+            const data = doc.data();
+            const tData = {
+                id: doc.id, 
+                name: data.playerTeamName || data.name,
+                logo: data.clubLogo || data.logo || ''
+            };
             teams.push(tData);
             focusFilter.innerHTML += `<option value="${tData.id}">${tData.name}</option>`;
         });
@@ -187,16 +216,21 @@
                 const data = savedMatches[matchKey];
                 const isPlayed = !!data;
 
-                // عرض النتيجة إذا لعبت المباراة، أو كلمة "لم تلعب" إذا لم تُسجل بعد
                 const scoreBox = isPlayed 
                     ? `<div class="score-display">${data.g1} - ${data.g2}</div>`
-                    : `<div class="score-display pending-score">لم تلعب بعد</div>`;
+                    : `<div class="score-display pending-score">لم تلعب</div>`;
 
                 const matchHtml = `
                     <div class="match-item" data-t1="${m.h.id}" data-t2="${m.a.id}">
-                        <span class="team-name team-left">${m.h.name}</span>
+                        <div class="team-box team-left">
+                            <img src="${m.h.logo}" class="logo-sm" onerror="this.src='https://via.placeholder.com/30'">
+                            <span class="team-name">${m.h.name}</span>
+                        </div>
                         ${scoreBox}
-                        <span class="team-name team-right">${m.a.name}</span>
+                        <div class="team-box team-right">
+                            <span class="team-name">${m.a.name}</span>
+                            <img src="${m.a.logo}" class="logo-sm" onerror="this.src='https://via.placeholder.com/30'">
+                        </div>
                     </div>
                 `;
                 roundDiv.innerHTML += matchHtml;
@@ -228,7 +262,8 @@
             const canvas = await html2canvas(roundsGrid, {
                 backgroundColor: "#0f172a",
                 scale: 2,
-                padding: 20
+                useCORS: true,
+                padding: 15
             });
 
             const image = canvas.toDataURL("image/png");
