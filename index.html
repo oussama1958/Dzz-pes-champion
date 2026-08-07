@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DZ دوري | جدول الترتيب</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #dc2626;
+            --primary-dark: #b91c1c;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --sidebar-bg: #1e1116;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(220, 38, 38, 0.2);
+            --accent: #fbbf24;
+            --success: #10b981;
+            --danger: #ef4444;
+            --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--bg);
+            background-image: radial-gradient(at 0% 0%, hsla(350, 40%, 10%, 1) 0, transparent 50%), 
+                              radial-gradient(at 50% 0%, hsla(345, 60%, 20%, 1) 0, transparent 50%);
+            color: var(--text);
+            line-height: 1.4;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- Sidebar & Overlay --- */
+        .menu-toggle {
+            position: fixed; top: 15px; right: 15px; z-index: 1001;
+            background: var(--primary); color: white; border: none;
+            width: 42px; height: 42px; border-radius: 10px;
+            cursor: pointer; box-shadow: var(--shadow);
+            font-size: 1.2rem; display: flex; align-items: center; justify-content: center;
+        }
+
+        .sidebar {
+            position: fixed; top: 0; right: -280px;
+            width: 260px; height: 100%;
+            background: var(--sidebar-bg); z-index: 9999;
+            border-left: 3px solid var(--primary);
+            padding: 50px 15px 30px; display: flex; flex-direction: column;
+        }
+
+        .sidebar.active { right: 0; }
+
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(3px); z-index: 9998; display: none;
+        }
+        .overlay.active { display: block; }
+
+        .nav-item {
+            color: var(--text); text-decoration: none; padding: 12px 15px;
+            display: flex; align-items: center; gap: 12px;
+            border-radius: 8px; margin-bottom: 8px; font-weight: 500; font-size: 0.95rem;
+        }
+        .nav-item:hover { background: rgba(220, 38, 38, 0.15); color: #f87171; }
+
+        /* --- Header --- */
+        .header { padding: 70px 15px 20px; text-align: center; }
+        .header h1 {
+            font-size: 2rem; margin: 0; color: white;
+            background: linear-gradient(to bottom, #fff, #f87171);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+
+        /* --- Table Styling --- */
+        .container { max-width: 1000px; margin: 20px auto 40px; padding: 0 10px; }
+        .table-wrapper {
+            background: var(--card-bg); backdrop-filter: blur(10px);
+            border-radius: 15px; border: 1px solid var(--border);
+            overflow: hidden; box-shadow: var(--shadow);
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th { padding: 12px 8px; font-size: 0.75rem; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        td { padding: 10px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+
+        .team-cell { display: flex; align-items: center; gap: 8px; text-align: right; }
+        .team-logo { width: 26px; height: 26px; border-radius: 4px; background: white; object-fit: contain; }
+        .team-name-text { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+        .rank-circle {
+            width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 6px; background: #334155; font-weight: bold; font-size: 0.75rem;
+        }
+        tr:nth-child(1) .rank-circle { background: var(--accent); color: #000; }
+        .points-cell { font-weight: 800; color: #ef4444; font-size: 1rem; }
+
+        /* --- Mobile Specific Fixes --- */
+        @media (max-width: 480px) {
+            th, td { padding: 8px 4px; }
+            .team-name-text { max-width: 90px; }
+            .hide-xs { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<nav class="sidebar" id="sidebar">
+    <div class="nav-links">
+        <a class='nav-item' href='cup.html'><i class="fas fa-trophy"></i> الكأس</a>
+        <a class='nav-item' href='ucl.html'><i class="fas fa-star"></i> دوري الأبطال</a>
+    </div>
+</nav>
+
+<div class="header">
+    <h1> Zyvora league  </h1>
+</div>
+
+<div class="container">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th style="text-align: right;">اللاعب / الفريق</th>
+                    <th>لعب</th>
+                    <th class="hide-mobile">له</th>
+                    <th class="hide-mobile">عليه</th>
+                    <th class="hide-xs">+/-</th>
+                    <th>نقاط</th>
+                </tr>
+            </thead>
+            <tbody id="leagueTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+      authDomain: "dzzpes-7c114.firebaseapp.com",
+      projectId: "dzzpes-7c114",
+      storageBucket: "dzzpes-7c114.firebasestorage.app",
+      messagingSenderId: "155341030600",
+      appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    function loadLeagueData() {
+        db.collection("teams").onSnapshot(snapshot => {
+            let teams = [];
+            snapshot.forEach(doc => {
+                teams.push({ id: doc.id, ...doc.data() });
+            });
+
+            // ترتيب الفرق حسب النقاط ثم فارق الأهداف
+            teams.sort((a, b) => {
+                if ((b.points || 0) !== (a.points || 0)) return (b.points || 0) - (a.points || 0);
+                return ((b.goalsFor || 0) - (b.goalsAgainst || 0)) - ((a.goalsFor || 0) - (a.goalsAgainst || 0));
+            });
+
+            const tbody = document.getElementById("leagueTable");
+            tbody.innerHTML = teams.slice(0, 16).map((t, i) => {
+                const diff = (t.goalsFor || 0) - (t.goalsAgainst || 0);
+                const displayName = t.playerTeamName || t.clubName || "لاعب بدون اسم";
+                const logoUrl = t.clubLogo || t.logo || "https://via.placeholder.com/32";
+
+                return `
+                    <tr>
+                        <td><span class="rank-circle">${i + 1}</span></td>
+                        <td>
+                            <div class="team-cell">
+                                <img src="${logoUrl}" class="team-logo" onerror="this.src='https://via.placeholder.com/32'">
+                                <span class="team-name-text">${displayName}</span>
+                            </div>
+                        </td>
+                        <td>${t.played || 0}</td>
+                        <td class="hide-mobile">${t.goalsFor || 0}</td>
+                        <td class="hide-mobile">${t.goalsAgainst || 0}</td>
+                        <td class="hide-xs" style="color:${diff > 0 ? 'var(--success)' : (diff < 0 ? 'var(--danger)' : 'inherit')}">
+                            ${diff > 0 ? '+' + diff : diff}
+                        </td>
+                        <td class="points-cell">${t.points || 0}</td>
+                    </tr>`;
+            }).join('');
+        }, error => {
+            console.error("خطأ في جلب البيانات:", error);
+        });
+    }
+
+    loadLeagueData();
+</script>
+</body>
+</html>

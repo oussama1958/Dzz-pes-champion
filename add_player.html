@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>32 Teams Registration</title>
+
+<style>
+body{
+    background:#0f172a;
+    color:white;
+    font-family:Arial;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:40px;
+}
+
+.container{
+    background:#1e293b;
+    padding:25px;
+    border-radius:15px;
+    width:380px;
+    box-shadow:0 0 20px #dc2626;
+}
+
+h2{
+    color:#ef4444;
+    text-align:center;
+}
+
+input,
+select{
+    width:100%;
+    padding:10px;
+    margin-top:12px;
+    background:#0f172a;
+    border:1px solid #ef4444;
+    color:white;
+    border-radius:8px;
+    outline:none;
+}
+
+input:focus,
+select:focus{
+    border-color:#dc2626;
+    box-shadow:0 0 8px rgba(220,38,38,.5);
+}
+
+button{
+    width:100%;
+    padding:10px;
+    margin-top:15px;
+    background:#dc2626;
+    border:none;
+    border-radius:8px;
+    color:white;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    background:#b91c1c;
+}
+
+button:disabled{
+    background:gray;
+    cursor:not-allowed;
+}
+
+table{
+    margin-top:30px;
+    border-collapse:collapse;
+    width:600px;
+    background:#1e293b;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+th,
+td{
+    padding:10px;
+    border-bottom:1px solid #334155;
+    text-align:center;
+}
+
+th{
+    background:#dc2626;
+    color:white;
+}
+
+tr:hover{
+    background:#273549;
+}
+
+img{
+    vertical-align:middle;
+    margin-right:8px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Register Team</h2>
+
+<input type="text" id="playerTeamName" placeholder="Write Your Team Name">
+
+<select id="clubSelect">
+<option value="">Choose Club</option>
+</select>
+
+<button onclick="addTeam()" id="addBtn">Add Team</button>
+<p id="limitMsg" style="color:red;text-align:center;"></p>
+
+</div>
+
+<table>
+<thead>
+<tr>
+<th>Player Team Name</th>
+<th>Representing Club</th>
+</tr>
+</thead>
+<tbody id="teamTable"></tbody>
+</table>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+/* 🔹 Firebase Config */
+const firebaseConfig = {
+  apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+  authDomain: "dzzpes-7c114.firebaseapp.com",
+  projectId: "dzzpes-7c114",
+  storageBucket: "dzzpes-7c114.firebasestorage.app",
+  messagingSenderId: "155341030600",
+  appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* 🔹 قائمة الأندية + شعارها */
+let clubs = [
+{ name:"CR Belouizdad", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v3/Competitors/8225" },
+{ name:"MC Alger", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v4/Competitors/8218" },
+{ name:"USM Alger", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v3/Competitors/8220" },
+{ name:"USM Harache", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v1/Competitors/8213" },
+
+{ name:"Real Madrid", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v7/Competitors/131" },
+{ name:"FC Barcelona", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v6/Competitors/132" },
+{ name:"Manchester City", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v3/Competitors/110" },
+{ name:"Manchester United", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v3/Competitors/105" },
+{ name:"Liverpool FC", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v24/Competitors/108" },
+{ name:"Chelsea FC", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v3/Competitors/106" },
+{ name:"Bayern Munich", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v4/Competitors/331" },
+{ name:"Paris Saint-Germain", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v7/Competitors/480" },
+{ name:"AC Milan", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v11/Competitors/227" },
+{ name:"Inter Milan", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v6/Competitors/224" },
+{ name:"Borussia Dortmund", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v6/Competitors/341" },
+{ name:"Arsenal FC", logo:"https://imagecache.365scores.com/image/upload/f_png,w_24,h_24,c_limit,q_auto:eco,dpr_3,d_Competitors:default1.png/v8/Competitors/104" },
+];
+
+/* 🔹 بناء قائمة الاختيار */
+const clubSelect = document.getElementById("clubSelect");
+
+function buildSelect(){
+    clubSelect.innerHTML='<option value="">Choose Club</option>';
+    clubs.forEach((club,index)=>{
+        let option=document.createElement("option");
+        option.value=index;
+        option.textContent=club.name;
+        clubSelect.appendChild(option);
+    });
+}
+
+buildSelect();
+
+/* 🔹 التحقق من الحد الأقصى */
+async function checkLimit(){
+    const snapshot = await getDocs(collection(db,"teams"));
+    if(snapshot.size >= 32){
+        document.getElementById("addBtn").disabled = true;
+        document.getElementById("limitMsg").innerText="Registration Closed (32 Teams Reached)";
+    }
+}
+
+checkLimit();
+
+/* 🔹 إضافة فريق */
+window.addTeam = async function(){
+
+    const customName = document.getElementById("playerTeamName").value.trim();
+    const selectedIndex = clubSelect.value;
+
+    if(!customName || selectedIndex===""){
+        alert("Complete all fields");
+        return;
+    }
+
+    const selectedClub = clubs[selectedIndex];
+
+    await addDoc(collection(db,"teams"),{
+        playerTeamName: customName,
+        clubName: selectedClub.name,
+        clubLogo: selectedClub.logo
+    });
+
+    clubs.splice(selectedIndex,1);
+    buildSelect();
+
+    document.getElementById("playerTeamName").value="";
+    checkLimit();
+}
+
+/* 🔹 عرض الجدول مباشر + إزالة النوادي المحجوزة */
+onSnapshot(collection(db,"teams"),(snapshot)=>{
+    const table = document.getElementById("teamTable");
+    table.innerHTML="";
+    let takenClubs = [];
+
+    snapshot.forEach(doc=>{
+        const data = doc.data();
+        takenClubs.push(data.clubName);
+
+        table.innerHTML += `
+        <tr>
+            <td>${data.playerTeamName}</td>
+            <td>
+                <img src="${data.clubLogo}" width="30" style="vertical-align:middle;margin-right:8px;">
+                ${data.clubName}
+            </td>
+        </tr>`;
+    });
+
+    clubs = clubs.filter(club => !takenClubs.includes(club.name));
+    buildSelect();
+});
+
+</script>
+
+</body>
+</html>
