@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | إدارة مباريات الكأس</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        :root { 
+            --primary: #ef4444; 
+            --primary-hover: #dc2626;
+            --bg: #0f172a; 
+            --card: #1e293b; 
+            --text: #f8fafc; 
+            --border: #334155; 
+            --cup: #ef4444; 
+            --accent: #f87171;
+            --gold: #f59e0b;
+            --green: #10b981;
+        }
+
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 50px; }
+        header { text-align: center; padding: 20px; background: var(--card); border-bottom: 2px solid var(--cup); }
+        .container { max-width: 800px; margin: 20px auto; padding: 0 20px; }
+        .card { background: var(--card); padding: 25px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 25px; }
+        h2 { color: var(--cup); border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-top: 0; display: flex; align-items: center; gap: 10px; font-size: 1.3rem; }
+        label { display: block; margin: 15px 0 5px; color: #94a3b8; }
+        select, input { width: 100%; padding: 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 10px; color: white; margin-bottom: 10px; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-cup { background: var(--cup); color: #ffffff; font-size: 1rem; }
+        .btn-cup:hover { background: var(--primary-hover); }
+        
+        .btn-draw { 
+            background: linear-gradient(135deg, #f59e0b, #d97706); 
+            color: white; 
+            font-size: 1rem; 
+            margin-bottom: 10px;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-draw:hover:not(:disabled) { background: linear-gradient(135deg, #d97706, #b45309); transform: translateY(-2px); }
+        .btn-draw:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-confirm-match {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            font-size: 1.05rem;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .match-box { background: #0f172a; padding: 15px; border-radius: 12px; margin-top: 10px; border: 1px solid var(--border); }
+        .flex { display: flex; gap: 10px; align-items: center; justify-content: center; }
+        .admin-logo { width: 40px; height: 40px; object-fit: contain; background: white; border-radius: 50%; padding: 2px; }
+
+        /* --- القرعة التفاعلية --- */
+        .draw-stage {
+            background: #0f172a;
+            border: 2px dashed var(--gold);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .draw-card-slot {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 15px;
+            min-height: 90px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+        .draw-card-slot.spinning {
+            animation: pulse 0.2s infinite alternate;
+            border-color: var(--gold);
+        }
+        @keyframes pulse {
+            0% { opacity: 0.5; transform: scale(0.97); }
+            100% { opacity: 1; transform: scale(1.03); }
+        }
+
+        /* --- Admin Tabs Section --- */
+        .admin-tabs { display: flex; gap: 8px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px; }
+        .admin-tab-btn { background: #0f172a; border: 1px solid var(--border); color: #94a3b8; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; white-space: nowrap; width: auto; flex: 1; }
+        .admin-tab-btn.active { background: var(--cup); color: white; border-color: var(--cup); }
+        .round-section { display: none; }
+        .round-section.active { display: block; }
+    </style>
+</head>
+<body>
+
+<header><h1>🏆 إدارة مباريات الكأس</h1></header>
+
+<div class="container">
+    <div class="card">
+        <h2>🎲 منصة سحب القرعة (16 فريق)</h2>
+        
+        <label>الدور الحالي</label>
+        <select id="cupRound" onchange="resetDrawStage(); updateTeamDropdowns();">
+            <option value="round16">دور الـ 16 (ثمن النهائي)</option>
+            <option value="round8">دور الـ 8 (ربع النهائي)</option>
+            <option value="round4">دور الـ 4 (نصف النهائي)</option>
+            <option value="round2">النهائي</option>
+        </select>
+
+        <!-- منصة سحب القرعة المباشرة -->
+        <div class="draw-stage">
+            <div class="flex" style="gap: 15px; margin-bottom: 15px;">
+                <!-- الفريق الأول -->
+                <div style="flex:1">
+                    <button class="btn-draw" id="drawBtn1" onclick="drawTeam(1)">⚽ سحب الفريق الأول</button>
+                    <div id="drawSlot1" class="draw-card-slot">
+                        <span style="color:#64748b;">؟</span>
+                    </div>
+                </div>
+
+                <b style="font-size: 1.8rem; color: var(--gold); margin-top:25px;">VS</b>
+
+                <!-- الفريق الثاني -->
+                <div style="flex:1">
+                    <button class="btn-draw" id="drawBtn2" onclick="drawTeam(2)" disabled>⚽ سحب الفريق الثاني</button>
+                    <div id="drawSlot2" class="draw-card-slot">
+                        <span style="color:#64748b;">؟</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- زر الاعتماد والحفظ -->
+            <button class="btn-confirm-match" id="confirmMatchBtn" onclick="addCupMatch()">✅ إعتماد المواجهة وإضافتها للجدول</button>
+        </div>
+
+        <details>
+            <summary style="cursor:pointer; color:#94a3b8; margin-bottom:10px;">⚙️ اختيار يدوي مباشر (بدون قرعة)</summary>
+            <div class="flex">
+                <div style="flex:1">
+                    <label>الفريق الأول</label>
+                    <select id="cupT1"></select>
+                </div>
+                <b style="margin-top:25px">VS</b>
+                <div style="flex:1">
+                    <label>الفريق الثاني</label>
+                    <select id="cupT2"></select>
+                </div>
+            </div>
+            <button class="btn-cup" style="margin-top:15px;" onclick="addCupMatch()">إضافة المباراة للجدول يدوياً</button>
+        </details>
+    </div>
+
+    <div class="card">
+        <h2>📝 نتائج وتعديلات المباريات</h2>
+        
+        <div class="admin-tabs">
+            <button class="admin-tab-btn active" onclick="switchAdminTab('round16', this)">دور الـ 16</button>
+            <button class="admin-tab-btn" onclick="switchAdminTab('round8', this)">ربع النهائي</button>
+            <button class="admin-tab-btn" onclick="switchAdminTab('round4', this)">نصف النهائي</button>
+            <button class="admin-tab-btn" onclick="switchAdminTab('round2', this)">النهائي</button>
+        </div>
+
+        <div id="admin-round16" class="round-section active"></div>
+        <div id="admin-round8" class="round-section"></div>
+        <div id="admin-round4" class="round-section"></div>
+        <div id="admin-round2" class="round-section"></div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+      authDomain: "dzzpes-7c114.firebaseapp.com",
+      projectId: "dzzpes-7c114",
+      storageBucket: "dzzpes-7c114.firebasestorage.app",
+      messagingSenderId: "155341030600",
+      appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let allTeams = [];
+    let allMatches = [];
+    let availableTeamsForDraw = [];
+    
+    // متغيرات تتبع سحب القرعة الحالية
+    let selectedTeam1 = null;
+    let selectedTeam2 = null;
+
+    function initData() {
+        db.collection("teams").onSnapshot(snap => {
+            allTeams = [];
+            snap.forEach(doc => {
+                allTeams.push({ id: doc.id, ...doc.data() });
+            });
+            updateTeamDropdowns();
+        });
+
+        db.collection("cup_matches").orderBy("timestamp", "desc").onSnapshot(snap => {
+            allMatches = [];
+            snap.forEach(doc => {
+                allMatches.push({ id: doc.id, ...doc.data() });
+            });
+            renderAdminMatches();
+            updateTeamDropdowns();
+        });
+    }
+
+    const roundOrder = {
+        'round16': null,
+        'round8': 'round16',
+        'round4': 'round8',
+        'round2': 'round4'
+    };
+
+    function updateTeamDropdowns() {
+        const selectedRound = document.getElementById("cupRound").value;
+        const c1 = document.getElementById("cupT1");
+        const c2 = document.getElementById("cupT2");
+
+        c1.innerHTML = "";
+        c2.innerHTML = "";
+
+        if (selectedRound === 'round16') {
+            const usedTeamIds = new Set();
+            allMatches.filter(m => m.round === 'round16').forEach(m => {
+                if(m.t1 && m.t1.id) usedTeamIds.add(m.t1.id);
+                if(m.t2 && m.t2.id) usedTeamIds.add(m.t2.id);
+            });
+            availableTeamsForDraw = allTeams.filter(t => !usedTeamIds.has(t.id));
+        } else {
+            const previousRound = roundOrder[selectedRound];
+            const winnersIds = new Set();
+
+            allMatches.filter(m => m.round === previousRound).forEach(m => {
+                const score1 = parseInt(m.score1) || 0;
+                const score2 = parseInt(m.score2) || 0;
+
+                if (score1 > score2) {
+                    winnersIds.add(m.t1.id);
+                } else if (score2 > score1) {
+                    winnersIds.add(m.t2.id);
+                }
+            });
+
+            const usedInCurrentRound = new Set();
+            allMatches.filter(m => m.round === selectedRound).forEach(m => {
+                if(m.t1 && m.t1.id) usedInCurrentRound.add(m.t1.id);
+                if(m.t2 && m.t2.id) usedInCurrentRound.add(m.t2.id);
+            });
+
+            availableTeamsForDraw = allTeams.filter(t => winnersIds.has(t.id) && !usedInCurrentRound.has(t.id));
+        }
+
+        if (availableTeamsForDraw.length === 0) {
+            const emptyOpt = `<option value="">-- لا توجد فرق متاحة --</option>`;
+            c1.innerHTML = emptyOpt;
+            c2.innerHTML = emptyOpt;
+            return;
+        }
+
+        availableTeamsForDraw.forEach(team => {
+            let opt = `<option value="${team.id}">${team.playerTeamName}</option>`;
+            c1.innerHTML += opt;
+            c2.innerHTML += opt;
+        });
+    }
+
+    // --- سحب الفريق الأول أو الثاني بشكل مستقل ---
+    async function drawTeam(slotNumber) {
+        let pool = [];
+
+        if (slotNumber === 1) {
+            pool = [...availableTeamsForDraw];
+            if (pool.length < 2) {
+                return Swal.fire('تنبيه', 'يجب توفر فريقين على الأقل لإجراء مواجهة!', 'warning');
+            }
+        } else {
+            // استبعاد الفريق الأول المسحوب
+            pool = availableTeamsForDraw.filter(t => t.id !== selectedTeam1.id);
+            if (pool.length === 0) {
+                return Swal.fire('تنبيه', 'لا يوجد فرق متبقية لمواجهتها!', 'warning');
+            }
+        }
+
+        const slotEl = document.getElementById(`drawSlot${slotNumber}`);
+        const btnDraw1 = document.getElementById("drawBtn1");
+        const btnDraw2 = document.getElementById("drawBtn2");
+
+        btnDraw1.disabled = true;
+        btnDraw2.disabled = true;
+        slotEl.classList.add("spinning");
+
+        // تأثير الدوران العشوائي
+        const interval = setInterval(() => {
+            const randomPick = pool[Math.floor(Math.random() * pool.length)];
+            slotEl.innerHTML = `<b style="color:var(--gold); font-size:1.1rem;">${randomPick.playerTeamName}</b>`;
+        }, 70);
+
+        await new Promise(r => setTimeout(r, 1800)); // مدة الدوران 1.8 ثانية
+        clearInterval(interval);
+        slotEl.classList.remove("spinning");
+
+        // الاختيار النهائي
+        const finalTeam = pool[Math.floor(Math.random() * pool.length)];
+
+        slotEl.innerHTML = `
+            <img src="${finalTeam.clubLogo || ''}" class="admin-logo" onerror="this.src='https://via.placeholder.com/40'"><br>
+            <b style="color:#ffffff; margin-top:5px;">${finalTeam.playerTeamName}</b>
+        `;
+
+        if (slotNumber === 1) {
+            selectedTeam1 = finalTeam;
+            document.getElementById("cupT1").value = finalTeam.id;
+            
+            // فتح المجال لسحب الفريق الثاني
+            btnDraw2.disabled = false;
+
+            Swal.fire({
+                title: '🎉 الفريق المستضيف:',
+                text: finalTeam.playerTeamName,
+                icon: 'info',
+                timer: 1500,
+                showConfirmButton: false
+            });
+        } else {
+            selectedTeam2 = finalTeam;
+            document.getElementById("cupT2").value = finalTeam.id;
+
+            // إظهار زر الاعتماد الحفظ
+            document.getElementById("confirmMatchBtn").style.display = "block";
+
+            Swal.fire({
+                title: '🔥 الفريق المنافس:',
+                text: finalTeam.playerTeamName,
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            });
+        }
+    }
+
+    // إرسال المباراة للـ Firestore وتحديث الواجهة
+    async function addCupMatch() {
+        const t1Id = document.getElementById("cupT1").value;
+        const t2Id = document.getElementById("cupT2").value;
+        const round = document.getElementById("cupRound").value;
+
+        if (!t1Id || !t2Id) {
+            return Swal.fire('خطأ', 'يرجى سحب أو اختيار كلا الفريقين أولاً', 'error');
+        }
+
+        if (t1Id === t2Id) {
+            return Swal.fire('خطأ', 'لا يمكن اختيار نفس الفريق للمواجهة', 'error');
+        }
+
+        const t1 = allTeams.find(t => t.id === t1Id);
+        const t2 = allTeams.find(t => t.id === t2Id);
+        
+        try {
+            await db.collection("cup_matches").add({
+                t1: { id: t1.id, name: t1.playerTeamName, logo: t1.clubLogo || '' },
+                t2: { id: t2.id, name: t2.playerTeamName, logo: t2.clubLogo || '' },
+                round: round,
+                score1: 0,
+                score2: 0,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            Swal.fire('تم إضافة المواجهة! 🏆', `${t1.playerTeamName} VS ${t2.playerTeamName}`, 'success');
+            resetDrawStage();
+        } catch (error) {
+            Swal.fire('خطأ', 'حدثت مشكلة أثناء الحفظ', 'error');
+        }
+    }
+
+    // إعادة ضبط منصة السحب
+    function resetDrawStage() {
+        selectedTeam1 = null;
+        selectedTeam2 = null;
+
+        document.getElementById("drawSlot1").innerHTML = '<span style="color:#64748b;">؟</span>';
+        document.getElementById("drawSlot2").innerHTML = '<span style="color:#64748b;">؟</span>';
+
+        document.getElementById("drawBtn1").disabled = false;
+        document.getElementById("drawBtn2").disabled = true;
+        document.getElementById("confirmMatchBtn").style.display = "none";
+    }
+
+    function switchAdminTab(roundId, btn) {
+        document.querySelectorAll('.round-section').forEach(sec => sec.classList.remove('active'));
+        document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById('admin-' + roundId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    function renderAdminMatches() {
+        const rounds = ['round16', 'round8', 'round4', 'round2'];
+        rounds.forEach(r => document.getElementById('admin-' + r).innerHTML = "");
+
+        if (allMatches.length === 0) {
+            rounds.forEach(r => {
+                document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
+            });
+            return;
+        }
+
+        allMatches.forEach(m => {
+            const container = document.getElementById('admin-' + m.round);
+            if (container) {
+                container.innerHTML += `
+                <div class="match-box">
+                    <div class="flex">
+                        <div style="text-align:center; flex:1">
+                            <img src="${m.t1.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
+                            <small>${m.t1.name}</small>
+                        </div>
+                        
+                        <div class="flex" style="gap:5px">
+                            <input type="number" id="s1_${m.id}" value="${m.score1}" style="width:50px; text-align:center">
+                            <b>-</b>
+                            <input type="number" id="s2_${m.id}" value="${m.score2}" style="width:50px; text-align:center">
+                        </div>
+
+                        <div style="text-align:center; flex:1">
+                            <img src="${m.t2.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
+                            <small>${m.t2.name}</small>
+                        </div>
+                    </div>
+                    <div class="flex" style="margin-top:10px; gap:10px">
+                        <button onclick="updateCup('${m.id}')" style="background:#10b981; height:35px; padding:0">تحديث النتيجة</button>
+                        <button onclick="deleteMatch('${m.id}')" style="background:#ef4444; height:35px; padding:0; width:80px">حذف</button>
+                    </div>
+                </div>`;
+            }
+        });
+
+        rounds.forEach(r => {
+            if (document.getElementById('admin-' + r).innerHTML.trim() === "") {
+                document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
+            }
+        });
+    }
+
+    async function updateCup(id) {
+        const s1 = parseInt(document.getElementById('s1_'+id).value) || 0;
+        const s2 = parseInt(document.getElementById('s2_'+id).value) || 0;
+        
+        await db.collection("cup_matches").doc(id).update({
+            score1: s1,
+            score2: s2
+        });
+        Swal.fire({ title: 'تم التحديث', icon: 'success', timer: 1000, showConfirmButton: false });
+    }
+
+    async function deleteMatch(id) {
+        const result = await Swal.fire({
+            title: 'هل أنت متأكد؟',
+            text: "سيتم حذف المباراة نهائياً من الجدول",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'نعم، احذفها'
+        });
+
+        if (result.isConfirmed) {
+            await db.collection("cup_matches").doc(id).delete();
+            Swal.fire('تم الحذف', '', 'success');
+        }
+    }
+
+    initData();
+</script>
+</body>
+</html>
