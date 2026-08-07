@@ -46,6 +46,15 @@
 <div class="container">
     <div class="card">
         <h2>⚽ إنشاء مواجهة جديدة (16 فريق)</h2>
+        
+        <label>الدور الحالي</label>
+        <select id="cupRound" onchange="updateTeamDropdowns()">
+            <option value="round16">دور الـ 16 (ثمن النهائي)</option>
+            <option value="round8">دور الـ 8 (ربع النهائي)</option>
+            <option value="round4">دور الـ 4 (نصف النهائي)</option>
+            <option value="round2">النهائي</option>
+        </select>
+
         <div class="flex">
             <div style="flex:1">
                 <label>الفريق الأول</label>
@@ -57,14 +66,6 @@
                 <select id="cupT2"></select>
             </div>
         </div>
-        
-        <label>الدور الحالي</label>
-        <select id="cupRound">
-            <option value="round16">دور الـ 16 (ثمن النهائي)</option>
-            <option value="round8">دور الـ 8 (ربع النهائي)</option>
-            <option value="round4">دور الـ 4 (نصف النهائي)</option>
-            <option value="round2">النهائي</option>
-        </select>
         
         <button class="btn-cup" onclick="addCupMatch()">إضافة المباراة للجدول</button>
     </div>
@@ -104,23 +105,98 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
-    let allTeams = [];
 
-    // تحميل الفرق من مجموعة teams
-    function loadInitialData() {
+    let allTeams = [];
+    let allMatches = [];
+
+    // جلب البيانات الأولية للفرق والمباريات Real-time
+    function initData() {
+        // جلب الفرق
         db.collection("teams").onSnapshot(snap => {
             allTeams = [];
-            const c1 = document.getElementById("cupT1");
-            const c2 = document.getElementById("cupT2");
-            c1.innerHTML = c2.innerHTML = "";
-
             snap.forEach(doc => {
-                const data = doc.data();
-                allTeams.push({ id: doc.id, ...data });
-                let opt = `<option value="${doc.id}">${data.playerTeamName}</option>`;
-                c1.innerHTML += opt; 
-                c2.innerHTML += opt;
+                allTeams.push({ id: doc.id, ...doc.data() });
             });
+            updateTeamDropdowns();
+        });
+
+        // جلب المباريات
+        db.collection("cup_matches").orderBy("timestamp", "desc").onSnapshot(snap => {
+            allMatches = [];
+            snap.forEach(doc => {
+                allMatches.push({ id: doc.id, ...doc.data() });
+            });
+            renderAdminMatches();
+            updateTeamDropdowns();
+        });
+    }
+
+    // تسلسل الأدوار لتحديد الدور السابَق
+    const roundOrder = {
+        'round16': null,
+        'round8': 'round16',
+        'round4': 'round8',
+        'round2': 'round4'
+    };
+
+    // تحديث الخيارات المتوفرة في القوائم المنسدلة للفرق
+    function updateTeamDropdowns() {
+        const selectedRound = document.getElementById("cupRound").value;
+        const c1 = document.getElementById("cupT1");
+        const c2 = document.getElementById("cupT2");
+
+        c1.innerHTML = "";
+        c2.innerHTML = "";
+
+        let eligibleTeams = [];
+
+        if (selectedRound === 'round16') {
+            // في دور 16: كل الفرق متاحة باستثناء التي وضعت في مباراة بهذا الدور بالفعل
+            const usedTeamIds = new Set();
+            allMatches.filter(m => m.round === 'round16').forEach(m => {
+                if(m.t1 && m.t1.id) usedTeamIds.add(m.t1.id);
+                if(m.t2 && m.t2.id) usedTeamIds.add(m.t2.id);
+            });
+
+            eligibleTeams = allTeams.filter(t => !usedTeamIds.has(t.id));
+        } else {
+            // للأدوار القادمة (8, 4, 2): التأهل يكون بالفوز في الدور السابق
+            const previousRound = roundOrder[selectedRound];
+            const winnersIds = new Set();
+
+            allMatches.filter(m => m.round === previousRound).forEach(m => {
+                const score1 = parseInt(m.score1) || 0;
+                const score2 = parseInt(m.score2) || 0;
+
+                // يفترض الفائز من حصل على أهداف أكبر
+                if (score1 > score2) {
+                    winnersIds.add(m.t1.id);
+                } else if (score2 > score1) {
+                    winnersIds.add(m.t2.id);
+                }
+            });
+
+            // استبعاد الفرق التي أضيفت بالفعل لمباراة في الدور الحالي
+            const usedInCurrentRound = new Set();
+            allMatches.filter(m => m.round === selectedRound).forEach(m => {
+                if(m.t1 && m.t1.id) usedInCurrentRound.add(m.t1.id);
+                if(m.t2 && m.t2.id) usedInCurrentRound.add(m.t2.id);
+            });
+
+            eligibleTeams = allTeams.filter(t => winnersIds.has(t.id) && !usedInCurrentRound.has(t.id));
+        }
+
+        if (eligibleTeams.length === 0) {
+            const emptyOpt = `<option value="">-- لا توجد فرق متاحة لهذا الدور --</option>`;
+            c1.innerHTML = emptyOpt;
+            c2.innerHTML = emptyOpt;
+            return;
+        }
+
+        eligibleTeams.forEach(team => {
+            let opt = `<option value="${team.id}">${team.playerTeamName}</option>`;
+            c1.innerHTML += opt;
+            c2.innerHTML += opt;
         });
     }
 
@@ -140,7 +216,7 @@
         const round = document.getElementById("cupRound").value;
 
         if (!t1Id || !t2Id) {
-            return Swal.fire('خطأ', 'يرجى التأكد من وجود الفرق المتاحة', 'error');
+            return Swal.fire('خطأ', 'يرجى اختيار الفرق المتاحة لإنشاء المواجهة', 'error');
         }
 
         if (t1Id === t2Id) {
@@ -165,56 +241,53 @@
         }
     }
 
-    // عرض المباريات المضافة وموزعة مقسمة حسب كل دور
-    function loadCupAdmin() {
-        db.collection("cup_matches").orderBy("timestamp", "desc").onSnapshot(snap => {
-            const rounds = ['round16', 'round8', 'round4', 'round2'];
-            rounds.forEach(r => document.getElementById('admin-' + r).innerHTML = "");
+    // عرض المباريات المضافة في التبويبات
+    function renderAdminMatches() {
+        const rounds = ['round16', 'round8', 'round4', 'round2'];
+        rounds.forEach(r => document.getElementById('admin-' + r).innerHTML = "");
 
-            if (snap.empty) {
-                rounds.forEach(r => {
-                    document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
-                });
-                return;
-            }
-
-            snap.forEach(doc => {
-                const m = doc.data();
-                const container = document.getElementById('admin-' + m.round);
-                if (container) {
-                    container.innerHTML += `
-                    <div class="match-box">
-                        <div class="flex">
-                            <div style="text-align:center; flex:1">
-                                <img src="${m.t1.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
-                                <small>${m.t1.name}</small>
-                            </div>
-                            
-                            <div class="flex" style="gap:5px">
-                                <input type="number" id="s1_${doc.id}" value="${m.score1}" style="width:50px; text-align:center">
-                                <b>-</b>
-                                <input type="number" id="s2_${doc.id}" value="${m.score2}" style="width:50px; text-align:center">
-                            </div>
-
-                            <div style="text-align:center; flex:1">
-                                <img src="${m.t2.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
-                                <small>${m.t2.name}</small>
-                            </div>
-                        </div>
-                        <div class="flex" style="margin-top:10px; gap:10px">
-                            <button onclick="updateCup('${doc.id}')" style="background:#10b981; height:35px; padding:0">تحديث النتيجة</button>
-                            <button onclick="deleteMatch('${doc.id}')" style="background:#ef4444; height:35px; padding:0; width:80px">حذف</button>
-                        </div>
-                    </div>`;
-                }
-            });
-
-            // ملء الأقسام الفارغة بالتنبيه
+        if (allMatches.length === 0) {
             rounds.forEach(r => {
-                if (document.getElementById('admin-' + r).innerHTML.trim() === "") {
-                    document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
-                }
+                document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
             });
+            return;
+        }
+
+        allMatches.forEach(m => {
+            const container = document.getElementById('admin-' + m.round);
+            if (container) {
+                container.innerHTML += `
+                <div class="match-box">
+                    <div class="flex">
+                        <div style="text-align:center; flex:1">
+                            <img src="${m.t1.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
+                            <small>${m.t1.name}</small>
+                        </div>
+                        
+                        <div class="flex" style="gap:5px">
+                            <input type="number" id="s1_${m.id}" value="${m.score1}" style="width:50px; text-align:center">
+                            <b>-</b>
+                            <input type="number" id="s2_${m.id}" value="${m.score2}" style="width:50px; text-align:center">
+                        </div>
+
+                        <div style="text-align:center; flex:1">
+                            <img src="${m.t2.logo}" class="admin-logo" onerror="this.src='https://via.placeholder.com/35'"><br>
+                            <small>${m.t2.name}</small>
+                        </div>
+                    </div>
+                    <div class="flex" style="margin-top:10px; gap:10px">
+                        <button onclick="updateCup('${m.id}')" style="background:#10b981; height:35px; padding:0">تحديث النتيجة</button>
+                        <button onclick="deleteMatch('${m.id}')" style="background:#ef4444; height:35px; padding:0; width:80px">حذف</button>
+                    </div>
+                </div>`;
+            }
+        });
+
+        // إدراج التنبيه عند عدم وجود مباريات في أحد الأدوار
+        rounds.forEach(r => {
+            if (document.getElementById('admin-' + r).innerHTML.trim() === "") {
+                document.getElementById('admin-' + r).innerHTML = "<p style='text-align:center; color:#64748b;'>لا توجد مباريات مضافة لهذا الدور</p>";
+            }
         });
     }
 
@@ -245,8 +318,7 @@
         }
     }
 
-    loadInitialData();
-    loadCupAdmin();
+    initData();
 </script>
 </body>
 </html>
