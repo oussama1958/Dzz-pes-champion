@@ -15,16 +15,129 @@
             --card: #1e293b; 
             --text: #f8fafc; 
             --border: #334155;
+            --sidebar-width: 250px;
         }
-        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 50px; }
-        header { text-align: center; padding: 15px 10px; background: var(--card); border-bottom: 3px solid var(--accent); position: sticky; top: 0; z-index: 1000; }
-        header h1 { margin: 0; font-size: 1.4rem; }
+        body { 
+            margin: 0; 
+            font-family: 'Segoe UI', sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            padding-bottom: 50px;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* --- القائمة الجانبية (Sidebar) مخفية افتراضياً بخاصية التحريك --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--card);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1100;
+            transform: translateX(100%); /* إخفاء القائمة خارج الشاشة جهة اليمين */
+            transition: transform 0.3s ease-in-out;
+            box-shadow: -5px 0 15px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* إظهار القائمة عند إضافة كلاس active */
+        .sidebar.active {
+            transform: translateX(0);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0 5px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+        }
+        .sidebar-menu li a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            color: var(--text);
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            border-right: 3px solid transparent;
+        }
+        .sidebar-menu li a:hover,
+        .sidebar-menu li a.active {
+            background: #0f172a;
+            color: var(--primary);
+            border-right-color: var(--primary);
+        }
+
+        /* --- المحتوى الرئيسي يستغل كامل العرض --- */
+        .main-wrapper {
+            flex: 1;
+            margin-right: 0;
+            width: 100%;
+        }
+
+        header { 
+            padding: 15px 20px; 
+            background: var(--card); 
+            border-bottom: 3px solid var(--accent); 
+            position: sticky; 
+            top: 0; 
+            z-index: 1000; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        header h1 { margin: 0; font-size: 1.4rem; text-align: center; }
+
+        /* زر فتح القائمة (يظهر دائماً في اليمين) */
+        .toggle-btn {
+            display: block;
+            position: absolute;
+            right: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            line-height: 1;
+            transition: 0.2s;
+        }
+        .toggle-btn:hover {
+            background: var(--accent);
+        }
 
         .container { max-width: 900px; margin: 20px auto; padding: 0 10px; box-sizing: border-box; }
         .card { background: var(--card); padding: 20px 15px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 25px; }
         h2 { color: var(--primary); margin: 0 0 15px 0; text-align: center; font-size: 1.2rem; }
         
-        /* تصميم الفلتر ورابط التحميل المتجاوب */
+        /* تصميم الفلتر ورابط التحميل */
         .filter-box {
             background: #0f172a; padding: 12px; border-radius: 10px; border: 1px solid var(--accent);
             margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
@@ -61,6 +174,18 @@
         .btn-download:hover { background: var(--accent); }
         select { padding: 8px 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; font-size: 0.85rem; width: 100%; }
 
+        /* الطبقة المظلمة عند فتح القائمة */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1050;
+        }
+        .overlay.active {
+            display: block;
+        }
+
         /* تحسينات للهواتف الذكية */
         @media (max-width: 600px) {
             .container { padding: 0 8px; }
@@ -75,26 +200,49 @@
 </head>
 <body>
 
-<header>
-    <h1>⚽ جدول ومباريات الدوري</h1>
-</header>
+<!-- القائمة الجانبية -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <span>🏆 بطولة PES</span>
+        <button class="close-btn" onclick="toggleSidebar()">✕</button>
+    </div>
+    <ul class="sidebar-menu">
+        <li><a href="index.html"> الرئيسية</a></li>
+                <li><a href="cup.html"> الكاس</a></li>
+        <li><a href="ucl.html"> دوري الأبطال </a></li>
+                <li><a href="SEARCH.HTML"> تصفح الفرق الاخرى</a></li>
 
-<div class="container">
-    <div class="card">
-        <h2>🗓️ مواعيد ونتائج الجولات</h2>
-        
-        <div class="filter-box">
-            <div class="filter-group">
-                <span>🔍 الفريق:</span>
-                <select id="teamFocusFilter" onchange="filterMatchesByTeam()">
-                    <option value="all">كل الفرق</option>
-                </select>
+    </ul>
+</aside>
+
+<!-- خلفية مظلمة لإغلاق القائمة عند النقر في أي مكان خارجها -->
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- المحتوى الرئيسي -->
+<div class="main-wrapper">
+    <header>
+        <!-- زر فتح القائمة الجانبية (3 خطوط في اليمين) -->
+        <button class="toggle-btn" onclick="toggleSidebar()">☰</button>
+        <h1>⚽ جدول ومباريات الدوري</h1>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>🗓️ مواعيد ونتائج الجولات (15 جولة)</h2>
+            
+            <div class="filter-box">
+                <div class="filter-group">
+                    <span>🔍 الفريق:</span>
+                    <select id="teamFocusFilter" onchange="filterMatchesByTeam()">
+                        <option value="all">كل الفرق</option>
+                    </select>
+                </div>
+                <button class="btn-download" onclick="downloadScheduleAsImage()">📸 تحميل الجدول كصورة</button>
             </div>
-            <button class="btn-download" onclick="downloadScheduleAsImage()">📸 تحميل الجدول كصورة</button>
-        </div>
 
-        <div id="scheduleLoading" style="text-align: center; color: var(--primary); padding: 20px;">جاري تحميل جدول المباريات...</div>
-        <div id="roundsGrid"></div>
+            <div id="scheduleLoading" style="text-align: center; color: var(--primary); padding: 20px;">جاري تحميل جدول المباريات...</div>
+            <div id="roundsGrid"></div>
+        </div>
     </div>
 </div>
 
@@ -117,7 +265,13 @@
     const currentLeague = "league1";
     let savedMatches = {};
 
-    // خوارزمية إنشاء المواجهات
+    // التحكم في سحب وإظهار/إخفاء القائمة الجانبية
+    function toggleSidebar() {
+        document.getElementById("sidebar").classList.toggle("active");
+        document.getElementById("overlay").classList.toggle("active");
+    }
+
+    // خوارزمية إنشاء المواجهات (15 جولة فقط - ذهاب)
     function createSchedule(teams) {
         let t = [...teams];
         if (t.length % 2 !== 0) t.push({ id: 'bye', name: 'استراحة', logo: '' });
@@ -125,14 +279,13 @@
         let rounds = [];
         let n = t.length;
 
-        for (let r = 0; r < (n - 1) * 2; r++) {
+        for (let r = 0; r < n - 1; r++) {
             let roundMatches = [];
             for (let i = 0; i < n / 2; i++) {
                 let home = t[i];
                 let away = t[n - 1 - i];
                 if (home.id !== 'bye' && away.id !== 'bye') {
-                    if (r >= n - 1) roundMatches.push({ h: away, a: home });
-                    else roundMatches.push({ h: home, a: away });
+                    roundMatches.push({ h: home, a: away });
                 }
             }
             rounds.push(roundMatches);
