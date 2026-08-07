@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>لوحة التحكم | إدارة المباريات الشاملة</title>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- مكتبة تحويل HTML إلى صورة -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         :root {
             --primary: #38bdf8; --accent: #0ea5e9; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155; --danger: #ef4444;
@@ -15,10 +17,10 @@
         .card { background: var(--card); padding: 25px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 30px; }
         h2 { color: var(--primary); margin: 0 0 20px 0; display: flex; justify-content: space-between; align-items: center; }
         
-        /* تصميم الفلتر */
+        /* تصميم الفلتر ورابط التحميل */
         .filter-box {
             background: #0f172a; padding: 15px; border-radius: 10px; border: 1px solid var(--accent);
-            margin-bottom: 20px; display: flex; align-items: center; gap: 15px;
+            margin-bottom: 20px; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;
         }
 
         .round-container { margin-top: 20px; border-right: 4px solid var(--accent); padding-right: 15px; }
@@ -37,7 +39,13 @@
         .btn-save-match { background: var(--accent); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
         .btn-save-match:disabled { background: #10b981; cursor: default; }
         .btn-delete { background: var(--danger); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-right: 5px; }
+        .btn-download { background: #10b981; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.3s; }
+        .btn-download:hover { background: #059669; }
         select { padding: 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; }
+        
+        /* تنسيق مخصص عند توليد الصورة */
+        .exporting-image .action-btns { display: none !important; }
+        .exporting-image .match-item { border: 1px solid #334155 !important; background: #1e293b !important; }
     </style>
 </head>
 <body>
@@ -59,10 +67,11 @@
         <h2>⚽ مباريات الموسم</h2>
         
         <div class="filter-box">
-            <span>🔍 عرض مباريات فريق معين فقط:</span>
+            <span>🔍 عرض مباريات فريق معين:</span>
             <select id="teamFocusFilter" onchange="filterMatchesByTeam()">
                 <option value="all">كل الفرق</option>
             </select>
+            <button class="btn-download" onclick="downloadScheduleAsImage()">📸 تحميل الجدول كصورة</button>
         </div>
 
         <div id="scheduleLoading" style="text-align: center; color: var(--primary);">يرجى الانتظار، جاري تنظيم الجولات...</div>
@@ -87,11 +96,10 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.firestore();
 
-    const currentLeague = "league1"; // الدوري الوحيد
+    const currentLeague = "league1";
     let allRegisteredTeams = [];
     let savedMatches = {};
 
-    // خوارزمية إنشاء مواجهات الدوري لـ 16 فريقًا (30 جولة ذهاب وإياب)
     function createSchedule(teams) {
         let t = [...teams];
         if (t.length % 2 !== 0) t.push({ id: 'bye', name: 'استراحة' });
@@ -211,7 +219,7 @@
                             <input type="number" id="g2_${matchKey}" class="score-input" value="${isPlayed ? data.g2 : ''}" ${isPlayed ? 'disabled' : ''}>
                         </div>
                         <span class="team-name team-right">${m.a.name}</span>
-                        <div style="display: flex; gap: 5px;">
+                        <div class="action-btns" style="display: flex; gap: 5px;">
                             <button id="btn_${matchKey}" class="btn-save-match" 
                                 onclick="saveLeagueMatch('${m.h.id}', '${m.a.id}', '${m.h.name}', '${m.a.name}')" 
                                 ${isPlayed ? 'disabled' : ''}>
@@ -239,7 +247,6 @@
             let p1 = 0, p2 = 0;
             if (g1 > g2) p1 = 3; else if (g1 < g2) p2 = 3; else { p1 = 1; p2 = 1; }
 
-            // تحديث إحصائيات الدوري
             const t1Ref = db.collection(currentLeague).doc(t1Id);
             batch.update(t1Ref, {
                 points: firebase.firestore.FieldValue.increment(p1),
@@ -256,7 +263,6 @@
                 goalsAgainst: firebase.firestore.FieldValue.increment(g1)
             });
 
-            // تحديث إحصائيات الفريق الأساسية في مجموعة teams
             const team1MainRef = db.collection("teams").doc(t1Id);
             batch.update(team1MainRef, {
                 points: firebase.firestore.FieldValue.increment(p1),
@@ -303,7 +309,6 @@
                 let p1 = 0, p2 = 0;
                 if (g1 > g2) p1 = 3; else if (g1 < g2) p2 = 3; else { p1 = 1; p2 = 1; }
 
-                // خصم من جدول الدوري
                 const t1Ref = db.collection(currentLeague).doc(t1Id);
                 batch.update(t1Ref, {
                     points: firebase.firestore.FieldValue.increment(-p1),
@@ -320,7 +325,6 @@
                     goalsAgainst: firebase.firestore.FieldValue.increment(-g1)
                 });
 
-                // خصم من مجموعة teams الأساسية
                 const team1MainRef = db.collection("teams").doc(t1Id);
                 batch.update(team1MainRef, {
                     points: firebase.firestore.FieldValue.increment(-p1),
@@ -375,6 +379,49 @@
         Swal.fire('تم!', 'تمت إضافة الفريق بنجاح', 'success');
         loadAvailableTeams();
         loadLeagueSchedule();
+    }
+
+    // --- دالة تحميل جدول الفريق كصورة ---
+    async function downloadScheduleAsImage() {
+        const select = document.getElementById("teamFocusFilter");
+        const teamId = select.value;
+        const teamName = select.options[select.selectedIndex].text;
+
+        if (teamId === "all") {
+            return Swal.fire('تنبيه', 'يرجى تحديد فريق معين من القائمة أولاً لتنزل جدول مبارياته', 'warning');
+        }
+
+        Swal.fire({
+            title: 'جاري إنشاء الصورة...',
+            text: 'يرجى الانتظار قليلاً',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        const roundsGrid = document.getElementById("roundsGrid");
+        
+        // إشعار الصفحة بتحسين التنسيق مؤقتا للالتقاط
+        roundsGrid.classList.add("exporting-image");
+
+        try {
+            const canvas = await html2canvas(roundsGrid, {
+                backgroundColor: "#0f172a",
+                scale: 2, // رفع دقة الصورة
+                padding: 20
+            });
+
+            const image = canvas.toDataURL("image/png");
+            const link = document.createElement('a');
+            link.href = image;
+            link.download = `جدول_مباريات_${teamName.replace(/\s+/g, '_')}.png`;
+            link.click();
+
+            Swal.fire('تم!', 'تم تحميل الصورة بنجاح', 'success');
+        } catch (error) {
+            Swal.fire('خطأ', 'حدث خطأ أثناء تحويل الجدول إلى صورة', 'error');
+        } finally {
+            roundsGrid.classList.remove("exporting-image");
+        }
     }
 
     loadAvailableTeams();

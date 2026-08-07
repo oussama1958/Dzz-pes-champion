@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>إحصائيات البطولات والفرق</title>
+
+    <!-- Font Awesome للأيقونات -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root {
+            --primary: #ef4444;       /* أحمر أساسي */
+            --primary-hover: #dc2626; 
+            --bg: #0f172a;            /* خلفية الصفحة الداكنة */
+            --card: #1e293b;          /* خلفية الكروت */
+            --card-inner: #0f172a;    
+            --text: #f8fafc;
+            --text-sub: #94a3b8;
+            --border: #334155;
+            --win: #22c55e;
+            --draw: #eab308;
+            --loss: #ef4444;
+            --gold: #f59e0b;
+            --ucl-color: #3b82f6;     /* أزرق لدوري الأبطال */
+            --cup-color: #a855f7;     /* بنفسجي للكأس */
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body { 
+            margin: 0; 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            padding-bottom: 40px; 
+        }
+
+        /* ----- الشريط العلوي (زر الثلاث خطوط على اليمين) ----- */
+        header { 
+            display: flex;
+            align-items: center;
+            justify-content: flex-start; 
+            gap: 15px;
+            padding: 12px 18px; 
+            background: var(--card); 
+            border-bottom: 2px solid var(--primary); 
+            position: sticky; 
+            top: 0; 
+            z-index: 1000;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: #fff;
+        }
+
+        .menu-btn {
+            background: var(--card-inner);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-size: 1.3rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .menu-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* ----- القائمة الجانبية (Drawer Nav) ----- */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .side-drawer {
+            position: fixed;
+            top: 0;
+            right: -280px; 
+            width: 280px;
+            height: 100vh;
+            background: var(--card);
+            border-left: 2px solid var(--primary);
+            z-index: 2001;
+            padding: 20px 15px;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .side-drawer.active {
+            right: 0; 
+        }
+
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .drawer-header h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            color: #fff;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-sub);
+            font-size: 1.3rem;
+            cursor: pointer;
+            padding: 0 5px;
+        }
+
+        .nav-links {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--card-inner);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item i {
+            font-size: 1.1rem;
+            color: var(--primary);
+            width: 20px;
+            text-align: center;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            border-color: var(--primary);
+            background: rgba(239, 68, 68, 0.15);
+            color: #fff;
+        }
+
+        /* ----- التخطيط الرئيسي ----- */
+        .container { 
+            width: 100%;
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 15px; 
+        }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .layout-grid {
+                grid-template-columns: 280px 1fr;
+            }
+        }
+
+        .sidebar {
+            background: var(--card);
+            padding: 18px 15px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            height: fit-content;
+        }
+
+        .select-box label {
+            display: block;
+            font-size: 0.9rem;
+            color: #fff;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            background: var(--card-inner);
+            border: 1px solid var(--primary);
+            border-radius: 10px;
+            color: white;
+            font-size: 0.9rem;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: left 12px center;
+            background-size: 18px;
+        }
+
+        .tournaments-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .tournament-card {
+            background: var(--card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            padding: 18px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .tournament-card.league { border-top: 4px solid var(--primary); }
+        .tournament-card.ucl { border-top: 4px solid var(--ucl-color); }
+        .tournament-card.cup { border-top: 4px solid var(--cup-color); }
+
+        .tournament-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tournament-header h2 {
+            margin: 0;
+            font-size: 1.15rem;
+            color: #fff;
+        }
+
+        .rank-badge {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--gold);
+            border: 1px solid var(--gold);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        @media (min-width: 640px) {
+            .stats-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .stat-box {
+            background: var(--card-inner);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-lbl {
+            font-size: 0.75rem;
+            color: var(--text-sub);
+            margin-bottom: 3px;
+        }
+
+        .stat-val {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .full-width-box {
+            grid-column: 1 / -1;
+            background: var(--card-inner);
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+
+        .progress-bar-bg {
+            width: 45%;
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--win);
+            width: 0%;
+        }
+
+        /* قسم سجل المباريات */
+        .history-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px dashed var(--border);
+        }
+
+        .history-title {
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: var(--text);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .matches-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            padding-left: 4px;
+        }
+
+        .match-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--card-inner);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            font-size: 0.85rem;
+        }
+
+        .match-badge {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.75rem;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .match-badge.win { background: var(--win); }
+        .match-badge.draw { background: var(--draw); color: #000; }
+        .match-badge.loss { background: var(--loss); }
+
+        .match-details {
+            flex-grow: 1;
+            margin: 0 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .match-score {
+            font-weight: bold;
+            color: #fff;
+            background: var(--card);
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <!-- زر الأسطر الثلاثة جهة اليمين -->
+    <button class="menu-btn" onclick="toggleDrawer()"><i class="fas fa-bars"></i></button>
+    <h1>📊 إحصائيات البطولات والفرق</h1>
+</header>
+
+<!-- طبقة التظليل الخلفية -->
+<div class="overlay" id="overlay" onclick="toggleDrawer()"></div>
+
+<!-- القائمة الجانبية -->
+<div class="side-drawer" id="sideDrawer">
+    <div class="drawer-header">
+        <h3>📌 التنقل</h3>
+        <button class="close-btn" onclick="toggleDrawer()"><i class="fas fa-times"></i></button>
+    </div>
+    
+    <div class="nav-links">
+        <a class='nav-item' href='index.html'><i class="fas fa-trophy"></i> الدوري</a>
+        <a class='nav-item' href='cup.html'><i class="fas fa-award"></i> الكأس</a>
+        <a class='nav-item' href='UCL.HTML'><i class="fas fa-star"></i>  دوري الابطال  </a>
+    </div>
+</div>
+
+<div class="container">
+    <div class="layout-grid">
+        
+        <!-- اختيار الفريق -->
+        <aside class="sidebar">
+            <div class="select-box">
+                <label for="teamSelect">👕 اختر الفريق / اللاعب:</label>
+                <select id="teamSelect" onchange="renderTeamStats()">
+                    <option value="">-- اختر فريقاً لعرض حساباته --</option>
+                </select>
+            </div>
+        </aside>
+
+        <!-- عرض نتائج البطولات -->
+        <main class="main-content">
+
+            <div id="loading" style="text-align:center; padding: 20px; color: var(--primary); font-weight: bold; background: var(--card); border-radius: 16px;">
+                جاري جلب البيانات والحسابات...
+            </div>
+
+            <div id="tournamentsArea" class="tournaments-container" style="display: none;">
+                <!-- سيتم وضع حسابات كل بطولة هنا بداخل JavaScript -->
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<!-- Firebase Scripts -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+      authDomain: "dzzpes-7c114.firebaseapp.com",
+      projectId: "dzzpes-7c114",
+      storageBucket: "dzzpes-7c114.firebasestorage.app",
+      messagingSenderId: "155341030600",
+      appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let allTeams = [];
+    let allMatches = [];
+
+    function toggleDrawer() {
+        document.getElementById('sideDrawer').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    async function init() {
+        try {
+            const teamsSnap = await db.collection("league1").get();
+            teamsSnap.forEach(doc => allTeams.push({ id: doc.id, ...doc.data() }));
+
+            const matchesSnap = await db.collection("matches_history").get();
+            matchesSnap.forEach(doc => allMatches.push(doc.data()));
+
+            const select = document.getElementById("teamSelect");
+            allTeams.forEach(t => {
+                const opt = document.createElement("option");
+                opt.value = t.id;
+                opt.textContent = `${t.playerTeamName || t.name || 'فريق'} (${t.playerName || 'لاعب'})`;
+                select.appendChild(opt);
+            });
+
+            document.getElementById("loading").style.display = "none";
+            document.getElementById("tournamentsArea").style.display = "flex";
+
+            if (allTeams.length > 0) {
+                select.value = allTeams[0].id;
+                renderTeamStats();
+            }
+
+        } catch (error) {
+            console.error("خطأ في جلب البيانات:", error);
+        }
+    }
+
+    // دالة حساب الرتبة (المركز) في بطولة الدوري
+    function getLeagueRank(teamId) {
+        let standings = allTeams.map(t => {
+            const stats = calculateStats(t.id, 'league');
+            return {
+                id: t.id,
+                pts: stats.pts,
+                diff: stats.diff,
+                gf: stats.gf
+            };
+        });
+
+        // ترتيب الفرق بحسب النقاط، ثم فارق الأهداف، ثم الأهداف المسجلة
+        standings.sort((a, b) => {
+            if (b.pts !== a.pts) return b.pts - a.pts;
+            if (b.diff !== a.diff) return b.diff - a.diff;
+            return b.gf - a.gf;
+        });
+
+        const rankIndex = standings.findIndex(item => item.id === teamId);
+        return rankIndex !== -1 ? rankIndex + 1 : '-';
+    }
+
+    // دالة حساب نتائج ورسائل سجل المباريات لبطولة محددة
+    function calculateStats(teamId, matchType) {
+        let matches = allMatches.filter(m => m.t1Id === teamId || m.t2Id === teamId);
+        
+        matches = matches.filter(m => {
+            if (matchType === 'league') return m.type === 'league' || !m.type;
+            return m.type === matchType;
+        });
+
+        let gf = 0, ga = 0, wins = 0, draws = 0, losses = 0, pts = 0;
+        let history = [];
+
+        matches.forEach(m => {
+            const isT1 = m.t1Id === teamId;
+            const myG = isT1 ? parseInt(m.g1) : parseInt(m.g2);
+            const oppG = isT1 ? parseInt(m.g2) : parseInt(m.g1);
+            const oppId = isT1 ? m.t2Id : m.t1Id;
+            const oppTeam = allTeams.find(t => t.id === oppId);
+            const oppName = oppTeam ? (oppTeam.playerTeamName || oppTeam.name) : "خصم مجهول";
+
+            gf += myG;
+            ga += oppG;
+
+            let result = '';
+            if (myG > oppG) {
+                wins++;
+                pts += 3;
+                result = 'win';
+            } else if (myG === oppG) {
+                draws++;
+                pts += 1;
+                result = 'draw';
+            } else {
+                losses++;
+                result = 'loss';
+            }
+
+            history.push({
+                oppName,
+                myG,
+                oppG,
+                result
+            });
+        });
+
+        const played = matches.length;
+        const diff = gf - ga;
+        const winRate = played > 0 ? ((wins / played) * 100).toFixed(1) : 0;
+
+        return { played, gf, ga, diff, wins, draws, losses, pts, winRate, history };
+    }
+
+    function renderTeamStats() {
+        const teamId = document.getElementById("teamSelect").value;
+        const container = document.getElementById("tournamentsArea");
+
+        if (!teamId) {
+            container.innerHTML = "<p style='text-align:center;'>يرجى اختيار فريق من القائمة الجانبية.</p>";
+            return;
+        }
+
+        const team = allTeams.find(t => t.id === teamId);
+        if (!team) return;
+
+        const leagueStats = calculateStats(teamId, 'league');
+        const uclStats    = calculateStats(teamId, 'ucl');
+        const cupStats    = calculateStats(teamId, 'cup');
+        const leagueRank  = getLeagueRank(teamId);
+
+        const tournaments = [
+            { title: "🔴 الدوري الممتاز", stats: leagueStats, class: "league", color: "var(--primary)", rank: `المركز ${leagueRank}` },
+            { title: "⭐ دوري أبطال أوروبا (UCL)", stats: uclStats, class: "ucl", color: "var(--ucl-color)", rank: null },
+            { title: "🏆 كأس البطولة (CUP)", stats: cupStats, class: "cup", color: "var(--cup-color)", rank: null }
+        ];
+
+        let html = `
+            <div style="background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
+                <h2 style="margin:0; font-size: 1.3rem; color:#fff;">⚽ ${team.playerTeamName || team.name || 'فريق'}</h2>
+                <span style="color: var(--text-sub); font-size: 0.9rem;">اللاعب: <b>${team.playerName || 'غير محدد'}</b></span>
+            </div>
+        `;
+
+        tournaments.forEach(tour => {
+            const s = tour.stats;
+            
+            // تجهيز قائمة سجل المباريات لهذه البطولة
+            let historyHtml = '';
+            if (s.history.length === 0) {
+                historyHtml = `<p style="color: var(--text-sub); font-size:0.8rem; margin:0;">لا توجد مباريات مسجلة في هذه البطولة بعد.</p>`;
+            } else {
+                s.history.forEach(m => {
+                    let badgeText = m.result === 'win' ? 'ف' : (m.result === 'draw' ? 'ت' : 'خ');
+                    historyHtml += `
+                        <div class="match-row">
+                            <span class="match-badge ${m.result}">${badgeText}</span>
+                            <div class="match-details">
+                                <span>ضد <b>${m.oppName}</b></span>
+                                <span class="match-score">${m.myG} - ${m.oppG}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            html += `
+                <div class="tournament-card ${tour.class}">
+                    <div class="tournament-header">
+                        <h2 style="color: ${tour.color}">${tour.title}</h2>
+                        ${tour.rank ? `<span class="rank-badge"><i class="fas fa-medal"></i> ${tour.rank}</span>` : ''}
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-lbl">المباريات</div>
+                            <div class="stat-val" style="color: #cbd5e1;">${s.played}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">النقاط</div>
+                            <div class="stat-val" style="color: var(--gold);">${s.pts}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">الانتصارات</div>
+                            <div class="stat-val" style="color: var(--win);">${s.wins}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">التعادلات</div>
+                            <div class="stat-val" style="color: var(--draw);">${s.draws}</div>
+                        </div>
+
+                        <div class="stat-box">
+                            <div class="stat-lbl">الهزائم</div>
+                            <div class="stat-val" style="color: var(--loss);">${s.losses}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">أهداف له</div>
+                            <div class="stat-val" style="color: ${tour.color}">${s.gf}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">أهداف عليه</div>
+                            <div class="stat-val" style="color: #f87171;">${s.ga}</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-lbl">الفارق</div>
+                            <div class="stat-val" style="color: ${s.diff >= 0 ? 'var(--win)' : 'var(--loss)'}">${s.diff > 0 ? '+' + s.diff : s.diff}</div>
+                        </div>
+
+                        <div class="full-width-box">
+                            <span>نسبة الفوز: <b>${s.winRate}%</b></span>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" style="width: ${s.winRate}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- قسم سجل جميع مباريات هذه البطولة -->
+                    <div class="history-section">
+                        <div class="history-title">
+                            <i class="fas fa-history" style="color: ${tour.color}"></i>
+                            <span>سجل المباريات - ${tour.title}</span>
+                        </div>
+                        <div class="matches-list">
+                            ${historyHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+    }
+
+    init();
+</script>
+</body>
+</html>

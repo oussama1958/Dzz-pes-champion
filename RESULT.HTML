@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جدول ومباريات الدوري</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- مكتبة تحويل HTML إلى صورة -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --primary: #38bdf8; --accent: #0ea5e9; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155;
+        }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 50px; }
+        header { text-align: center; padding: 20px; background: var(--card); border-bottom: 2px solid var(--accent); position: sticky; top: 0; z-index: 1000; }
+        .container { max-width: 900px; margin: 30px auto; padding: 0 15px; }
+        .card { background: var(--card); padding: 25px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 30px; }
+        h2 { color: var(--primary); margin: 0 0 20px 0; text-align: center; }
+        
+        /* تصميم الفلتر ورابط التحميل */
+        .filter-box {
+            background: #0f172a; padding: 15px; border-radius: 10px; border: 1px solid var(--accent);
+            margin-bottom: 25px; display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap;
+        }
+
+        .round-container { margin-top: 25px; border-right: 4px solid var(--accent); padding-right: 15px; }
+        .round-title { background: var(--accent); color: white; padding: 6px 16px; border-radius: 6px; display: inline-block; margin-bottom: 15px; font-weight: bold; font-size: 1.1rem; }
+        
+        /* كرت المباراة للقراءة فقط */
+        .match-item { 
+            background: #0f172a; padding: 15px 20px; border-radius: 12px; border: 1px solid var(--border); 
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; transition: 0.3s;
+        }
+        .match-item:hover { border-color: var(--primary); }
+        .team-name { flex: 1; font-weight: bold; font-size: 1rem; }
+        .team-left { text-align: left; }
+        .team-right { text-align: right; }
+        
+        /* عرض النتيجة فقط بدون حقول إدخال */
+        .score-display { 
+            background: #1e293b; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--accent);
+            font-weight: bold; font-size: 1.1rem; color: var(--primary); min-width: 60px; text-align: center;
+        }
+        .pending-score { color: #94a3b8; border-color: var(--border); font-size: 0.9rem; }
+
+        .btn-download { background: #10b981; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.3s; }
+        .btn-download:hover { background: #059669; }
+        select { padding: 10px 15px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; font-size: 0.95rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>⚽ جدول ومباريات الدوري</h1>
+</header>
+
+<div class="container">
+    <div class="card">
+        <h2>🗓️ مواعيد ونتائج الجولات</h2>
+        
+        <div class="filter-box">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span>🔍 اختر الفريق:</span>
+                <select id="teamFocusFilter" onchange="filterMatchesByTeam()">
+                    <option value="all">كل الفرق</option>
+                </select>
+            </div>
+            <button class="btn-download" onclick="downloadScheduleAsImage()">📸 تحميل الجدول كصورة</button>
+        </div>
+
+        <div id="scheduleLoading" style="text-align: center; color: var(--primary); padding: 20px;">جاري تحميل جدول المباريات...</div>
+        <div id="roundsGrid"></div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+    // نفس تهيئة Firebase الخاصة بك
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+      authDomain: "dzzpes-7c114.firebaseapp.com",
+      projectId: "dzzpes-7c114",
+      storageBucket: "dzzpes-7c114.firebasestorage.app",
+      messagingSenderId: "155341030600",
+      appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const currentLeague = "league1";
+    let savedMatches = {};
+
+    // خوارزمية إنشاء المواجهات
+    function createSchedule(teams) {
+        let t = [...teams];
+        if (t.length % 2 !== 0) t.push({ id: 'bye', name: 'استراحة' });
+
+        let rounds = [];
+        let n = t.length;
+
+        for (let r = 0; r < (n - 1) * 2; r++) {
+            let roundMatches = [];
+            for (let i = 0; i < n / 2; i++) {
+                let home = t[i];
+                let away = t[n - 1 - i];
+                if (home.id !== 'bye' && away.id !== 'bye') {
+                    if (r >= n - 1) roundMatches.push({ h: away, a: home });
+                    else roundMatches.push({ h: home, a: away });
+                }
+            }
+            rounds.push(roundMatches);
+            t.splice(1, 0, t.pop());
+        }
+        return rounds;
+    }
+
+    // تصفية العرض حسب الفريق المحدد
+    function filterMatchesByTeam() {
+        const selectedTeamId = document.getElementById("teamFocusFilter").value;
+        const allMatchItems = document.querySelectorAll('.match-item');
+        const allRoundContainers = document.querySelectorAll('.round-container');
+
+        allMatchItems.forEach(item => {
+            if (selectedTeamId === "all") {
+                item.style.display = "flex";
+            } else {
+                if (item.getAttribute('data-t1') === selectedTeamId || item.getAttribute('data-t2') === selectedTeamId) {
+                    item.style.display = "flex";
+                } else {
+                    item.style.display = "none";
+                }
+            }
+        });
+
+        allRoundContainers.forEach(round => {
+            const visibleMatches = round.querySelectorAll('.match-item[style="display: flex;"]');
+            round.style.display = visibleMatches.length > 0 ? "block" : "none";
+        });
+    }
+
+    // تحميل وعرض الجدول والنتائج
+    async function loadPublicLeagueSchedule() {
+        const grid = document.getElementById("roundsGrid");
+        const focusFilter = document.getElementById("teamFocusFilter");
+        
+        document.getElementById("scheduleLoading").style.display = "block";
+        grid.innerHTML = "";
+        focusFilter.innerHTML = '<option value="all">كل الفرق</option>';
+
+        // 1. جلب قائمة الفرق المشاركة
+        const teamsSnap = await db.collection(currentLeague).get();
+        let teams = [];
+        teamsSnap.forEach(doc => {
+            const tData = {id: doc.id, name: doc.data().playerTeamName || doc.data().name};
+            teams.push(tData);
+            focusFilter.innerHTML += `<option value="${tData.id}">${tData.name}</option>`;
+        });
+
+        if (teams.length < 2) {
+            grid.innerHTML = "<p style='text-align:center;'>لم يتم إطلاق الدوري بعد.</p>";
+            document.getElementById("scheduleLoading").style.display = "none";
+            return;
+        }
+
+        // 2. جلب النتائج المسجلة فقط
+        const matchesSnap = await db.collection("matches_history").where("league", "==", currentLeague).get();
+        savedMatches = {};
+        matchesSnap.forEach(doc => {
+            const data = doc.data();
+            savedMatches[`${data.t1Id}_${data.t2Id}`] = data;
+        });
+
+        // 3. بناء شبكة الجولات
+        const rounds = createSchedule(teams);
+        document.getElementById("scheduleLoading").style.display = "none";
+
+        rounds.forEach((matches, index) => {
+            let roundDiv = document.createElement("div");
+            roundDiv.className = "round-container";
+            roundDiv.innerHTML = `<div class="round-title">الجولة ${index + 1}</div>`;
+
+            matches.forEach(m => {
+                const matchKey = `${m.h.id}_${m.a.id}`;
+                const data = savedMatches[matchKey];
+                const isPlayed = !!data;
+
+                // عرض النتيجة إذا لعبت المباراة، أو كلمة "لم تلعب" إذا لم تُسجل بعد
+                const scoreBox = isPlayed 
+                    ? `<div class="score-display">${data.g1} - ${data.g2}</div>`
+                    : `<div class="score-display pending-score">لم تلعب بعد</div>`;
+
+                const matchHtml = `
+                    <div class="match-item" data-t1="${m.h.id}" data-t2="${m.a.id}">
+                        <span class="team-name team-left">${m.h.name}</span>
+                        ${scoreBox}
+                        <span class="team-name team-right">${m.a.name}</span>
+                    </div>
+                `;
+                roundDiv.innerHTML += matchHtml;
+            });
+            grid.appendChild(roundDiv);
+        });
+    }
+
+    // دالة تحميل الجدول كصورة
+    async function downloadScheduleAsImage() {
+        const select = document.getElementById("teamFocusFilter");
+        const teamId = select.value;
+        const teamName = select.options[select.selectedIndex].text;
+
+        if (teamId === "all") {
+            return Swal.fire('تنبيه', 'يرجى تحديد فريق معين من القائمة لتنزيل جدول مبارياته', 'warning');
+        }
+
+        Swal.fire({
+            title: 'جاري إنشاء الصورة...',
+            text: 'يرجى الانتظار قليلاً',
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        const roundsGrid = document.getElementById("roundsGrid");
+
+        try {
+            const canvas = await html2canvas(roundsGrid, {
+                backgroundColor: "#0f172a",
+                scale: 2,
+                padding: 20
+            });
+
+            const image = canvas.toDataURL("image/png");
+            const link = document.createElement('a');
+            link.href = image;
+            link.download = `جدول_مباريات_${teamName.replace(/\s+/g, '_')}.png`;
+            link.click();
+
+            Swal.fire('تم!', 'تم تحميل الصورة بنجاح', 'success');
+        } catch (error) {
+            Swal.fire('خطأ', 'حدث خطأ أثناء تحويل الجدول إلى صورة', 'error');
+        }
+    }
+
+    // تشغيل جلب البيانات عند فتح الصفحة
+    loadPublicLeagueSchedule();
+</script>
+</body>
+</html>
