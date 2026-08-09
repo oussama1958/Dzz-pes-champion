@@ -9,7 +9,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
         :root {
-            --primary: #38bdf8; --accent: #0ea5e9; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155; --danger: #ef4444;
+            --primary: #38bdf8; --accent: #0ea5e9; --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --border: #334155; --danger: #ef4444; --warning: #f59e0b;
         }
         body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding-bottom: 50px; }
         header { text-align: center; padding: 25px; background: var(--card); border-bottom: 2px solid var(--accent); position: sticky; top: 0; z-index: 1000; }
@@ -36,9 +36,10 @@
         .score-box { display: flex; align-items: center; gap: 5px; }
         .score-input { width: 45px; padding: 8px; text-align: center; background: var(--card); border: 1px solid var(--border); color: white; border-radius: 5px; font-weight: bold; }
         .score-input:disabled { background: #334155; color: var(--primary); border: none; }
-        .btn-save-match { background: var(--accent); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .btn-save-match { background: var(--accent); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
         .btn-save-match:disabled { background: #10b981; cursor: default; }
-        .btn-delete { background: var(--danger); color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-right: 5px; }
+        .btn-eliminate { background: var(--warning); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        .btn-delete { background: var(--danger); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
         .btn-download { background: #10b981; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.3s; }
         .btn-download:hover { background: #059669; }
         select { padding: 10px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: white; cursor: pointer; }
@@ -83,7 +84,6 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
 <script>
-    // تهيئة Firebase بالبيانات الخاصة بك
     const firebaseConfig = {
       apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
       authDomain: "dzzpes-7c114.firebaseapp.com",
@@ -107,14 +107,13 @@
         let rounds = [];
         let n = t.length;
 
-        for (let r = 0; r < (n - 1) * 2; r++) {
+        for (let r = 0; r < n - 1; r++) {
             let roundMatches = [];
             for (let i = 0; i < n / 2; i++) {
                 let home = t[i];
                 let away = t[n - 1 - i];
                 if (home.id !== 'bye' && away.id !== 'bye') {
-                    if (r >= n - 1) roundMatches.push({ h: away, a: home });
-                    else roundMatches.push({ h: home, a: away });
+                    roundMatches.push({ h: home, a: away });
                 }
             }
             rounds.push(roundMatches);
@@ -209,23 +208,35 @@
                 const matchKey = `${m.h.id}_${m.a.id}`;
                 const data = savedMatches[matchKey];
                 const isPlayed = !!data;
+                const isEliminated = isPlayed && data.isEliminated;
+
+                let score1Text = isPlayed ? (isEliminated ? 'X' : data.g1) : '';
+                let score2Text = isPlayed ? (isEliminated ? 'X' : data.g2) : '';
 
                 const matchHtml = `
                     <div class="match-item" data-t1="${m.h.id}" data-t2="${m.a.id}">
                         <span class="team-name team-left">${m.h.name}</span>
                         <div class="score-box">
-                            <input type="number" id="g1_${matchKey}" class="score-input" value="${isPlayed ? data.g1 : ''}" ${isPlayed ? 'disabled' : ''}>
+                            <input type="text" id="g1_${matchKey}" class="score-input" value="${score1Text}" ${isPlayed ? 'disabled' : ''}>
                             <span>-</span>
-                            <input type="number" id="g2_${matchKey}" class="score-input" value="${isPlayed ? data.g2 : ''}" ${isPlayed ? 'disabled' : ''}>
+                            <input type="text" id="g2_${matchKey}" class="score-input" value="${score2Text}" ${isPlayed ? 'disabled' : ''}>
                         </div>
                         <span class="team-name team-right">${m.a.name}</span>
                         <div class="action-btns" style="display: flex; gap: 5px;">
-                            <button id="btn_${matchKey}" class="btn-save-match" 
-                                onclick="saveLeagueMatch('${m.h.id}', '${m.a.id}', '${m.h.name}', '${m.a.name}')" 
-                                ${isPlayed ? 'disabled' : ''}>
-                                ${isPlayed ? 'تم الحفظ ✓' : 'حفظ'}
-                            </button>
-                            ${isPlayed ? `<button class="btn-delete" onclick="deleteMatchResult('${m.h.id}', '${m.a.id}', ${data.g1}, ${data.g2})">حذف</button>` : ''}
+                            ${!isPlayed ? `
+                                <button id="btn_${matchKey}" class="btn-save-match" 
+                                    onclick="saveLeagueMatch('${m.h.id}', '${m.a.id}', '${m.h.name}', '${m.a.name}')">
+                                    حفظ
+                                </button>
+                                <button class="btn-eliminate" onclick="eliminateMatch('${m.h.id}', '${m.a.id}', '${m.h.name}', '${m.a.name}')">
+                                    إقصاء ❌
+                                </button>
+                            ` : `
+                                <button class="btn-save-match" disabled>
+                                    ${isEliminated ? 'تم الإقصاء ❌' : 'تم الحفظ ✓'}
+                                </button>
+                                <button class="btn-delete" onclick="deleteMatchResult('${m.h.id}', '${m.a.id}')">حذف</button>
+                            `}
                         </div>
                     </div>
                 `;
@@ -281,7 +292,7 @@
 
             const historyRef = db.collection("matches_history").doc(`${currentLeague}_${key}`);
             batch.set(historyRef, {
-                league: currentLeague, t1Id, t2Id, g1, g2, t1Name, t2Name, date: new Date()
+                league: currentLeague, t1Id, t2Id, g1, g2, t1Name, t2Name, isEliminated: false, date: new Date()
             });
 
             await batch.commit();
@@ -292,22 +303,75 @@
         }
     }
 
-    async function deleteMatchResult(t1Id, t2Id, g1, g2) {
+    async function eliminateMatch(t1Id, t2Id, t1Name, t2Name) {
         const confirm = await Swal.fire({
-            title: 'هل تريد حذف النتيجة؟',
-            text: "سيتم خصم النقاط والأهداف التي سُجلت من رصيد الفرق وتعديل الترتيب.",
+            title: 'هل تريد إقصاء كلا الفريقين؟',
+            text: "ستحسب لهما مباراة واحدة ملعوبة (+1) لكن بدون نقاط (0 نقطة) وبدون أهداف.",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#ef4444',
-            confirmButtonText: 'نعم، احذف النتيجة',
+            confirmButtonColor: '#f59e0b',
+            confirmButtonText: 'نعم، إقصاء',
             cancelButtonText: 'إلغاء'
         });
 
         if (confirm.isConfirmed) {
             try {
                 const batch = db.batch();
+                const key = `${t1Id}_${t2Id}`;
+
+                const t1Ref = db.collection(currentLeague).doc(t1Id);
+                batch.update(t1Ref, { played: firebase.firestore.FieldValue.increment(1) });
+
+                const t2Ref = db.collection(currentLeague).doc(t2Id);
+                batch.update(t2Ref, { played: firebase.firestore.FieldValue.increment(1) });
+
+                const team1MainRef = db.collection("teams").doc(t1Id);
+                batch.update(team1MainRef, { played: firebase.firestore.FieldValue.increment(1) });
+
+                const team2MainRef = db.collection("teams").doc(t2Id);
+                batch.update(team2MainRef, { played: firebase.firestore.FieldValue.increment(1) });
+
+                const historyRef = db.collection("matches_history").doc(`${currentLeague}_${key}`);
+                batch.set(historyRef, {
+                    league: currentLeague, t1Id, t2Id, g1: 0, g2: 0, t1Name, t2Name, isEliminated: true, date: new Date()
+                });
+
+                await batch.commit();
+                Swal.fire('تم!', 'تم إقصاء الفريقين واحتساب المباراة الملعوبة', 'success');
+                loadLeagueSchedule();
+            } catch (e) {
+                Swal.fire('خطأ', 'فشل في عملية الإقصاء', 'error');
+            }
+        }
+    }
+
+    async function deleteMatchResult(t1Id, t2Id) {
+        const key = `${t1Id}_${t2Id}`;
+        const matchData = savedMatches[key];
+
+        if (!matchData) return Swal.fire('خطأ', 'المباراة غير مسجلة', 'error');
+
+        const confirm = await Swal.fire({
+            title: 'هل تريد حذف النتيجة/الإقصاء؟',
+            text: "سيتم التراجع عن خصم/إضافة النقاط والأهداف والمباريات الملعوبة للفرقاء.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'نعم، احذف',
+            cancelButtonText: 'إلغاء'
+        });
+
+        if (confirm.isConfirmed) {
+            try {
+                const batch = db.batch();
+                const g1 = matchData.g1 || 0;
+                const g2 = matchData.g2 || 0;
+                const isEliminated = !!matchData.isEliminated;
+
                 let p1 = 0, p2 = 0;
-                if (g1 > g2) p1 = 3; else if (g1 < g2) p2 = 3; else { p1 = 1; p2 = 1; }
+                if (!isEliminated) {
+                    if (g1 > g2) p1 = 3; else if (g1 < g2) p2 = 3; else { p1 = 1; p2 = 1; }
+                }
 
                 const t1Ref = db.collection(currentLeague).doc(t1Id);
                 batch.update(t1Ref, {
@@ -341,14 +405,14 @@
                     goalsAgainst: firebase.firestore.FieldValue.increment(-g1)
                 });
 
-                const historyRef = db.collection("matches_history").doc(`${currentLeague}_${t1Id}_${t2Id}`);
+                const historyRef = db.collection("matches_history").doc(`${currentLeague}_${key}`);
                 batch.delete(historyRef);
 
                 await batch.commit();
-                Swal.fire('تم!', 'تم حذف النتيجة وتحديث الترتيب بنجاح', 'success');
+                Swal.fire('تم!', 'تم حذف المباراة وتعديل الجدول والترتيب بنجاح', 'success');
                 loadLeagueSchedule();
             } catch (e) {
-                Swal.fire('خطأ', 'فشل في حذف النتيجة', 'error');
+                Swal.fire('خطأ', 'فشل في حذف المباراة', 'error');
             }
         }
     }
@@ -381,7 +445,6 @@
         loadLeagueSchedule();
     }
 
-    // --- دالة تحميل جدول الفريق كصورة ---
     async function downloadScheduleAsImage() {
         const select = document.getElementById("teamFocusFilter");
         const teamId = select.value;
@@ -400,13 +463,12 @@
 
         const roundsGrid = document.getElementById("roundsGrid");
         
-        // إشعار الصفحة بتحسين التنسيق مؤقتا للالتقاط
         roundsGrid.classList.add("exporting-image");
 
         try {
             const canvas = await html2canvas(roundsGrid, {
                 backgroundColor: "#0f172a",
-                scale: 2, // رفع دقة الصورة
+                scale: 2,
                 padding: 20
             });
 
