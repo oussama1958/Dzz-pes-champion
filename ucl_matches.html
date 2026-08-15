@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CHAMPIONS LEAGUE | جدول مباريات المجموعات</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #ef4444;
+            --primary-hover: #dc2626;
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.75);
+            --sidebar-bg: #16213e;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: rgba(51, 65, 85, 0.5);
+            --accent: #f87171;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--bg);
+            background-image: radial-gradient(at 0% 0%, hsla(0, 100%, 10%, 1) 0, transparent 50%), 
+                              radial-gradient(at 50% 0%, hsla(0, 70%, 20%, 1) 0, transparent 50%);
+            color: var(--text); min-height: 100vh; line-height: 1.4;
+            overflow-x: hidden;
+        }
+
+        /* Nav & UI */
+        .menu-toggle { position: fixed; top: 15px; right: 15px; z-index: 1001; background: var(--primary); color: white; border: none; width: 42px; height: 42px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+        .sidebar { position: fixed; top: 0; right: -280px; width: 260px; height: 100%; background: var(--sidebar-bg); z-index: 9999; border-left: 3px solid var(--primary); padding: 30px 15px; display: flex; flex-direction: column; }
+        .sidebar.active { right: 0; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(3px); z-index: 9998; display: none; }
+        .overlay.active { display: block; }
+        .nav-item { color: var(--text); text-decoration: none; padding: 10px 12px; display: flex; align-items: center; gap: 10px; border-radius: 8px; font-weight: 500; margin-bottom: 4px; font-size: 0.9rem; }
+        .nav-item:hover, .nav-item.active-link { background: rgba(239, 68, 68, 0.15); color: var(--primary); }
+
+        /* Header */
+        .header { padding: 70px 15px 20px; text-align: center; }
+        .header h1 { font-size: 1.8rem; margin-bottom: 10px; background: linear-gradient(to bottom, #fff, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .sub-title { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px; }
+
+        /* Container */
+        .container { max-width: 900px; margin: 0 auto; padding: 0 10px 80px; }
+        
+        .group-section { background: var(--card-bg); border-radius: 15px; border: 1px solid var(--border); padding: 15px; margin-bottom: 25px; backdrop-filter: blur(8px); }
+        .group-header { color: var(--accent); font-weight: 800; font-size: 1.2rem; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .round-title { background: rgba(239, 68, 68, 0.2); color: #fff; padding: 4px 12px; border-radius: 6px; font-size: 0.85rem; font-weight: bold; margin: 12px 0 8px; display: inline-block; }
+
+        /* Match Card - مبسط بدون نتائج */
+        .match-card { background: rgba(15, 23, 42, 0.6); border-radius: 10px; padding: 12px 15px; margin-bottom: 8px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .team-box { display: flex; align-items: center; gap: 8px; width: 45%; font-size: 0.85rem; font-weight: bold; }
+        .team-box.left { justify-content: flex-start; }
+        .team-box.right { justify-content: flex-end; text-align: left; }
+        .team-box img { width: 22px; height: 22px; object-fit: contain; background: #fff; border-radius: 3px; }
+        .team-box span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .vs-badge { background: var(--primary); color: white; padding: 3px 10px; border-radius: 6px; font-weight: bold; font-size: 0.75rem; text-transform: uppercase; }
+
+        @media (max-width: 480px) {
+            .header h1 { font-size: 1.5rem; }
+            .team-box { font-size: 0.75rem; }
+            .vs-badge { font-size: 0.7rem; padding: 2px 6px; }
+        }
+    </style>
+</head>
+<body>
+
+<button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<nav class="sidebar" id="sidebar">
+    <div class="nav-links">
+        <a class='nav-item' href='index.html'><i class="fas fa-trophy"></i> الدوري</a>
+        <a class='nav-item' href='cup.html'><i class="fas fa-award"></i> الكأس</a>
+        <a class='nav-item' href='ucl.html'><i class="fas fa-star"></i> دوري الأبطال</a>
+        <a class='nav-item active-link' href='MATCHES.HTML'><i class="fas fa-calendar-alt"></i> جدول المباريات</a>
+    </div>
+</nav>
+
+<div class="header">
+    <h1>جدول مباريات المجموعات</h1>
+    <div class="sub-title">جدول المواجهات لكل فريق (3 جولات لكل مجموعة)</div>
+</div>
+
+<div class="container" id="scheduleContainer">
+    <p style="text-align:center; color: var(--text-muted);">جاري تحميل جدول المباريات...</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBYJqumHo5SjET0IB0GJhvNb_WToyhSCEM",
+      authDomain: "dzzpes-7c114.firebaseapp.com",
+      projectId: "dzzpes-7c114",
+      storageBucket: "dzzpes-7c114.firebasestorage.app",
+      messagingSenderId: "155341030600",
+      appId: "1:155341030600:web:3a42b5c5db007adee651fd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('active');
+        document.getElementById('overlay').classList.toggle('active');
+    }
+
+    async function loadSchedule() {
+        const container = document.getElementById("scheduleContainer");
+
+        try {
+            const snap = await db.collection("ucl_groups").get();
+            const groupsMap = { 'A': [], 'B': [], 'C': [], 'D': [] };
+
+            snap.forEach(doc => {
+                const t = doc.data();
+                const g = (t.group || "A").toUpperCase();
+                if (groupsMap[g]) {
+                    groupsMap[g].push({
+                        id: doc.id,
+                        name: t.playerTeamName || t.playerteamname || t.teamName || t.name || 'فريق',
+                        logo: t.logo || 'https://via.placeholder.com/20'
+                    });
+                }
+            });
+
+            container.innerHTML = "";
+
+            ['A', 'B', 'C', 'D'].forEach(groupKey => {
+                const teams = groupsMap[groupKey];
+                
+                if (teams.length < 2) return;
+
+                let groupHtml = `
+                    <div class="group-section">
+                        <div class="group-header">
+                            <span>المجموعة ${groupKey}</span>
+                            <span style="font-size:0.8rem; color:var(--text-muted);">${teams.length} فرق</span>
+                        </div>
+                `;
+
+                const rounds = generateRounds(teams);
+
+                rounds.forEach((round, rIndex) => {
+                    groupHtml += `<div class="round-title">الجولة ${rIndex + 1}</div>`;
+
+                    round.forEach(match => {
+                        groupHtml += `
+                            <div class="match-card">
+                                <div class="team-box left">
+                                    <img src="${match.t1.logo}" onerror="this.src='https://via.placeholder.com/20'">
+                                    <span>${match.t1.name}</span>
+                                </div>
+                                <div class="vs-badge">VS</div>
+                                <div class="team-box right">
+                                    <span>${match.t2.name}</span>
+                                    <img src="${match.t2.logo}" onerror="this.src='https://via.placeholder.com/20'">
+                                </div>
+                            </div>
+                        `;
+                    });
+                });
+
+                groupHtml += `</div>`;
+                container.innerHTML += groupHtml;
+            });
+
+            if (container.innerHTML === "") {
+                container.innerHTML = "<p style='text-align:center; color:var(--text-muted);'>لا توجد فرق كافية في المجموعات لعرض الجدول</p>";
+            }
+
+        } catch (error) {
+            console.error(error);
+            container.innerHTML = "<p style='text-align:center; color:var(--primary);'>حدث خطأ أثناء تحميل الجدول</p>";
+        }
+    }
+
+    function generateRounds(teams) {
+        if (teams.length < 4) {
+            return [[{ t1: teams[0], t2: teams[1] }]];
+        }
+
+        const [t1, t2, t3, t4] = teams;
+
+        return [
+            // الجولة 1
+            [
+                { t1: t1, t2: t2 },
+                { t1: t3, t2: t4 }
+            ],
+            // الجولة 2
+            [
+                { t1: t1, t2: t3 },
+                { t1: t2, t2: t4 }
+            ],
+            // الجولة 3
+            [
+                { t1: t1, t2: t4 },
+                { t1: t2, t2: t3 }
+            ]
+        ];
+    }
+
+    loadSchedule();
+</script>
+</body>
+</html>
